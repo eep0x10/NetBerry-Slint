@@ -1,0 +1,242 @@
+// Native, fixed-size appliance dashboard. All network operations live in the host.
+component Label inherits Text {
+    width: 100%;
+    height: 100%;
+    color: #f3f7fa;
+    font-size: 11px;
+    font-family: "DejaVu Sans";
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+component Panel inherits Rectangle {
+    background: #04131c;
+    border-color: #3b7288;
+    border-width: 1px;
+    border-radius: 4px;
+}
+
+component WifiMark inherits Rectangle {
+    background: transparent;
+    Label { y: 0px; height: 16px; text: "⌒"; horizontal-alignment: center; font-size: 32px; font-weight: 700; color: #00e8d9; }
+    Label { y: 8px; height: 14px; text: "⌒"; horizontal-alignment: center; font-size: 23px; font-weight: 700; color: #00e8d9; }
+    Label { y: 15px; height: 12px; text: "⌒"; horizontal-alignment: center; font-size: 14px; font-weight: 700; color: #00e8d9; }
+    Label { y: 22px; height: 9px; text: "●"; horizontal-alignment: center; font-size: 6px; color: #00e8d9; }
+}
+
+component RaspberryMark inherits Rectangle {
+    background: transparent;
+    Label { y: 0px; height: 11px; text: "◆ ◆"; horizontal-alignment: center; font-size: 9px; color: #00e8a2; }
+    Label { y: 8px; height: 10px; text: "● ●"; horizontal-alignment: center; font-size: 9px; color: #ff355e; }
+    Label { y: 16px; height: 10px; text: "● ● ●"; horizontal-alignment: center; font-size: 8px; color: #ff355e; }
+    Label { y: 23px; height: 10px; text: "● ●"; horizontal-alignment: center; font-size: 8px; color: #ff355e; }
+    Label { y: 29px; height: 8px; text: "●"; horizontal-alignment: center; font-size: 7px; color: #ff355e; }
+}
+
+component Badge inherits Rectangle {
+    in property <string> text;
+    in property <bool> warning: !(root.text == "UP" || root.text == "ATIVO" || root.text == "ATIVA" || root.text == "ONLINE" || root.text == "ESCUTA" || root.text == "CONECTADO" || root.text == "IP LOCAL");
+    private property <bool> unavailable: root.text == "N/D";
+    width: 58px;
+    height: 18px;
+    background: root.unavailable ? #13232e : root.warning ? #200711 : #00291f;
+    border-color: root.unavailable ? #718695 : root.warning ? #ff405e : #00edb0;
+    border-width: 1px;
+    border-radius: 4px;
+    Label { text: root.text; color: root.unavailable ? #93a5b3 : root.warning ? #ff526d : #00efb2;
+        horizontal-alignment: center; font-weight: 700; font-size: root.text == "SEM TESTE" ? 9px : 10px; }
+}
+
+component Command inherits Rectangle {
+    in property <string> text;
+    callback activated;
+    background: area.pressed ? #12485a : area.has-hover ? #0a2e3d : #04151f;
+    border-color: area.has-hover ? #00e6cc : #427a90;
+    border-width: 1px;
+    border-radius: 4px;
+    Label { text: root.text; horizontal-alignment: center; font-size: 12px; font-weight: 700; }
+    area := TouchArea { clicked => { root.activated(); } }
+}
+
+component Toggle inherits Rectangle {
+    in property <bool> active;
+    in property <bool> unavailable: false;
+    width: 38px;
+    height: 18px;
+    border-width: 1px;
+    border-radius: 8px;
+    border-color: unavailable ? #718695 : active ? #00f0b4 : #ff4b66;
+    background: unavailable ? #13232e : active ? #003e2c : #3b101b;
+    Rectangle { x: root.active ? 22px : 3px; y: 3px; width: 12px; height: 12px;
+        border-radius: 6px; background: #f2fffa; }
+}
+
+export component Dashboard inherits Window {
+    title: "NetBerry — Painel de rede";
+    width: 640px;
+    height: 480px;
+    background: #000c14;
+    in property <[string]> data;
+    in property <string> wifi-name: "wlan0";
+    in property <string> eth-name: "eth1";
+    callback action(int);
+
+    Panel { x: 5px; y: 5px; width: 630px; height: 44px;
+        RaspberryMark { x: 13px; y: 3px; width: 27px; height: 37px; }
+        Rectangle { x: 53px; y: 5px; width: 1px; height: 33px; background: #7dabb8; }
+        Label { x: 67px; y: 0px; width: 46px; height: 25px; text: "NET"; font-size: 19px; font-weight: 800; }
+        Label { x: 119px; y: 0px; width: 96px; height: 25px; text: "BERRY"; font-size: 19px; color: #00edb0; font-weight: 800; }
+        Label { x: 68px; y: 24px; width: 190px; height: 14px; text: "R A S P B E R R Y   P I"; font-size: 10px; }
+        Rectangle { x: 267px; y: 5px; width: 1px; height: 33px; background: #3d6c80; }
+        Label { x: 278px; y: 5px; width: 90px; height: 12px; text: "HOSTNAME"; font-size: 8px; color: #aac7da; }
+        Label { x: 276px; y: 18px; width: 91px; height: 16px; text: root.data[0]; font-size: 9px; font-weight: 700; color: #ff526d; }
+        Rectangle { x: 368px; y: 5px; width: 1px; height: 33px; background: #3d6c80; }
+        Label { x: 381px; y: 5px; width: 70px; height: 12px; text: "MODELO"; font-size: 8px; color: #aac7da; }
+        Label { x: 381px; y: 18px; width: 77px; height: 16px; text: root.data[1]; font-size: 10px; font-weight: 700; }
+        Rectangle { x: 461px; y: 5px; width: 1px; height: 33px; background: #3d6c80; }
+        Label { x: 474px; y: 5px; width: 80px; height: 12px; text: "DATA/HORA"; font-size: 8px; color: #aac7da; }
+        Label { x: 474px; y: 18px; width: 77px; height: 16px; text: root.data[2]; font-size: 10px; font-weight: 700; }
+        Rectangle { x: 554px; y: 5px; width: 1px; height: 33px; background: #3d6c80; }
+        Label { x: 571px; y: 5px; width: 53px; height: 12px; text: "ACESSO"; font-size: 8px; color: #aac7da; }
+        Label { x: 570px; y: 18px; width: 54px; height: 16px; text: "● " + root.data[3]; color: root.data[3] == "N/D" ? #93a5b3 : !(root.data[3] == "UP" || root.data[3] == "ATIVO" || root.data[3] == "ATIVA" || root.data[3] == "ONLINE" || root.data[3] == "ESCUTA" || root.data[3] == "CONECTADO" || root.data[3] == "IP LOCAL") ? #ff526d : #00efb2; font-size: 8px; font-weight: 700; }
+    }
+
+    Panel { x: 5px; y: 55px; width: 312px; height: 184px;
+        WifiMark { x: 13px; y: 3px; width: 29px; height: 32px; }
+        Label { x: 50px; y: 4px; width: 240px; height: 18px; text: "INTERFACES"; font-size: 14px; font-weight: 800; }
+        Label { x: 50px; y: 23px; width: 250px; height: 12px; text: "Status das interfaces de rede"; font-size: 9px; }
+        Panel { x: 8px; y: 40px; width: 295px; height: 63px;
+            WifiMark { x: 9px; y: 3px; width: 29px; height: 31px; }
+            Label { x: 46px; y: 4px; width: 180px; height: 17px; text: "WiFi · " + root.wifi-name; font-weight: 700; font-size: 12px; }
+            Badge { x: 230px; y: 5px; text: root.data[4]; }
+            Label { x: 46px; y: 24px; width: 166px; height: 15px; text: "IP  " + root.data[5]; font-size: 10px; }
+            Label { x: 10px; y: 41px; width: 205px; height: 16px; text: "MAC     " + root.data[6]; font-size: 10px; font-weight: 600; }
+            Label { x: 226px; y: 23px; width: 65px; height: 16px; text: "↓  " + root.data[7]; font-size: 10px; }
+            Label { x: 226px; y: 41px; width: 65px; height: 16px; text: "↑  " + root.data[8]; font-size: 10px; color: #00f2bd; }
+            TouchArea { clicked => { root.action(5); } }
+        }
+        Panel { x: 8px; y: 109px; width: 295px; height: 66px;
+            Label { x: 9px; y: 0px; width: 32px; height: 34px; text: "▥"; font-size: 29px; color: #ffbd1c; }
+            Label { x: 46px; y: 3px; width: 170px; height: 17px; text: "Cabo · " + root.eth-name; font-size: 12px; font-weight: 700; }
+            Badge { x: 230px; y: 5px; text: root.data[9]; }
+            Rectangle { x: 44px; y: 23px; width: 118px; height: 17px; border-radius: 3px; border-width: 1px; border-color: #00d8eb; background: #06232d;
+                Label { x: 5px; text: root.data[10]; font-size: 10px; font-weight: 700; } }
+            Label { x: 170px; y: 23px; width: 48px; height: 17px; text: root.data[14]; font-size: 9px; }
+            Label { x: 10px; y: 44px; width: 37px; height: 16px; text: "MAC"; font-size: 10px; }
+            Rectangle { x: 44px; y: 43px; width: 157px; height: 18px; border-width: 1px; border-color: #ff4964; border-radius: 3px; background: #210914;
+                Label { x: 5px; text: root.data[11]; color: #ff526d; font-size: 10px; font-weight: 700; } }
+            Label { x: 226px; y: 24px; width: 65px; height: 16px; text: "↓  " + root.data[12]; font-size: 10px; }
+            Label { x: 226px; y: 44px; width: 65px; height: 16px; text: "↑  " + root.data[13]; color: #00efb2; font-size: 10px; }
+            TouchArea { clicked => { root.action(6); } }
+        }
+    }
+
+    Panel { x: 323px; y: 55px; width: 312px; height: 184px;
+        Label { x: 13px; y: 1px; width: 31px; height: 35px; text: "◎"; font-size: 31px; color: #00efbc; }
+        Label { x: 50px; y: 4px; width: 240px; height: 18px; text: "COMUNICAÇÃO"; font-size: 14px; font-weight: 800; }
+        Label { x: 50px; y: 23px; width: 250px; height: 12px; text: "Conexões e proteção de " + root.eth-name; font-size: 9px; }
+        Panel { x: 8px; y: 40px; width: 295px; height: 43px;
+            Label { x: 48px; y: 3px; width: 170px; height: 17px; text: "Domínios internos"; font-size: 12px; font-weight: 700; }
+            Label { x: 48px; y: 22px; width: 170px; height: 15px; text: root.data[15]; font-size: 10px; }
+            Badge { x: 230px; y: 5px; text: root.data[16]; }
+            Label { x: 254px; y: 23px; width: 38px; height: 14px; text: "▂▄▆█"; color: #00efb2; font-size: 10px; }
+            TouchArea { clicked => { root.action(11); } }
+        }
+        Panel { x: 8px; y: 88px; width: 295px; height: 41px;
+            WifiMark { x: 11px; y: 1px; width: 29px; height: 31px; }
+            Label { x: 48px; y: 3px; width: 150px; height: 17px; text: "Tailscale / Wi-Fi"; font-size: 12px; font-weight: 700; }
+            Label { x: 50px; y: 22px; width: 170px; height: 15px; text: root.data[17]; font-size: 10px; }
+            Badge { x: 200px; y: 7px; width: 88px; text: root.data[18]; }
+            TouchArea { clicked => { root.action(7); } }
+        }
+        Rectangle { x: 9px; y: 134px; width: 146px; height: 40px; border-color: root.data[19] == "N/D" ? #718695 : !(root.data[19] == "UP" || root.data[19] == "ATIVO" || root.data[19] == "ATIVA" || root.data[19] == "ONLINE" || root.data[19] == "ESCUTA" || root.data[19] == "CONECTADO" || root.data[19] == "IP LOCAL") ? #ff405e : #00edb0; border-width: 1px; border-radius: 4px; background: root.data[19] == "N/D" ? #13232e : !(root.data[19] == "UP" || root.data[19] == "ATIVO" || root.data[19] == "ATIVA" || root.data[19] == "ONLINE" || root.data[19] == "ESCUTA" || root.data[19] == "CONECTADO" || root.data[19] == "IP LOCAL") ? #210711 : #00291f;
+            Label { y: 2px; height: 16px; text: "802.1X / EAP"; horizontal-alignment: center; font-weight: 700; }
+            Label { y: 21px; height: 15px; text: root.data[19]; horizontal-alignment: center; color: root.data[19] == "N/D" ? #93a5b3 : !(root.data[19] == "UP" || root.data[19] == "ATIVO" || root.data[19] == "ATIVA" || root.data[19] == "ONLINE" || root.data[19] == "ESCUTA" || root.data[19] == "CONECTADO" || root.data[19] == "IP LOCAL") ? #ff526d : #00efb2; font-size: 10px; font-weight: 700; }
+        }
+        Rectangle { x: 160px; y: 134px; width: 143px; height: 40px; border-color: root.data[20] == "N/D" ? #718695 : !(root.data[20] == "UP" || root.data[20] == "ATIVO" || root.data[20] == "ATIVA" || root.data[20] == "ONLINE" || root.data[20] == "ESCUTA" || root.data[20] == "CONECTADO" || root.data[20] == "IP LOCAL") ? #ff405e : #00edb0; border-width: 1px; border-radius: 4px; background: root.data[20] == "N/D" ? #13232e : !(root.data[20] == "UP" || root.data[20] == "ATIVO" || root.data[20] == "ATIVA" || root.data[20] == "ONLINE" || root.data[20] == "ESCUTA" || root.data[20] == "CONECTADO" || root.data[20] == "IP LOCAL") ? #210711 : #00291f;
+            Label { y: 2px; height: 16px; text: "MACsec"; horizontal-alignment: center; font-weight: 700; }
+            Label { y: 21px; height: 15px; text: root.data[20]; horizontal-alignment: center; color: root.data[20] == "N/D" ? #93a5b3 : !(root.data[20] == "UP" || root.data[20] == "ATIVO" || root.data[20] == "ATIVA" || root.data[20] == "ONLINE" || root.data[20] == "ESCUTA" || root.data[20] == "CONECTADO" || root.data[20] == "IP LOCAL") ? #ff526d : #00efb2; font-size: 10px; font-weight: 700; }
+        }
+    }
+
+    Panel { x: 5px; y: 245px; width: 312px; height: 183px;
+        Label { x: 13px; y: 1px; width: 32px; height: 35px; text: "⇄"; font-size: 30px; color: #00efb2; }
+        Label { x: 50px; y: 4px; width: 240px; height: 18px; text: "ROTAS E SERVIÇOS"; font-size: 14px; font-weight: 800; }
+        Label { x: 50px; y: 23px; width: 250px; height: 12px; text: "Rotas ativas e status dos serviços"; font-size: 9px; }
+        Panel { x: 8px; y: 39px; width: 295px; height: 57px;
+            Label { x: 9px; y: 2px; width: 65px; height: 14px; text: "DESTINO"; font-size: 8px; font-weight: 700; }
+            Label { x: 80px; y: 2px; width: 90px; height: 14px; text: "VIA"; font-size: 8px; font-weight: 700; }
+            Label { x: 173px; y: 2px; width: 60px; height: 14px; text: "INTERFACE"; font-size: 8px; font-weight: 700; }
+            Label { x: 237px; y: 2px; width: 55px; height: 14px; text: "STATUS"; font-size: 8px; font-weight: 700; }
+            Rectangle { x: 1px; y: 17px; width: 293px; height: 1px; background: #3b7288; }
+            Rectangle { x: 1px; y: 36px; width: 293px; height: 1px; background: #173c4c; }
+            Label { x: 9px; y: 19px; width: 65px; height: 16px; text: "Internet"; font-size: 10px; }
+            Label { x: 80px; y: 19px; width: 90px; height: 16px; text: root.data[21]; font-size: 10px; font-weight: 700; }
+            Label { x: 173px; y: 19px; width: 60px; height: 16px; text: root.data[22]; font-size: 10px; }
+            Label { x: 237px; y: 19px; width: 56px; height: 16px; text: "● " + root.data[23]; font-size: 8px; color: root.data[23] == "N/D" ? #93a5b3 : !(root.data[23] == "UP" || root.data[23] == "ATIVO" || root.data[23] == "ATIVA" || root.data[23] == "ONLINE" || root.data[23] == "ESCUTA" || root.data[23] == "CONECTADO" || root.data[23] == "IP LOCAL") ? #ff526d : #00efb2; }
+            Label { x: 9px; y: 38px; width: 65px; height: 16px; text: "Interna"; font-size: 10px; }
+            Label { x: 80px; y: 38px; width: 90px; height: 16px; text: root.data[24]; font-size: 10px; font-weight: 700; }
+            Label { x: 173px; y: 38px; width: 60px; height: 16px; text: root.data[25]; font-size: 10px; }
+            Label { x: 237px; y: 38px; width: 56px; height: 16px; text: "● " + root.data[26]; font-size: 8px; color: root.data[26] == "N/D" ? #93a5b3 : !(root.data[26] == "UP" || root.data[26] == "ATIVO" || root.data[26] == "ATIVA" || root.data[26] == "ONLINE" || root.data[26] == "ESCUTA" || root.data[26] == "CONECTADO" || root.data[26] == "IP LOCAL") ? #ff526d : #00efb2; }
+        }
+        Panel { x: 8px; y: 103px; width: 295px; height: 30px;
+            Label { x: 9px; width: 30px; text: "⇄"; font-size: 25px; color: #00efb2; }
+            Label { x: 38px; width: 120px; text: "Tailscale"; font-size: 12px; font-weight: 700; }
+            Label { x: 169px; width: 75px; text: "● " + root.data[27]; color: root.data[27] == "N/D" ? #93a5b3 : !(root.data[27] == "UP" || root.data[27] == "ATIVO" || root.data[27] == "ATIVA" || root.data[27] == "ONLINE" || root.data[27] == "ESCUTA" || root.data[27] == "CONECTADO" || root.data[27] == "IP LOCAL") ? #ff526d : #00efb2; font-size: 10px; }
+            Toggle { x: 248px; y: 6px; active: root.data[27] == "ATIVO"; unavailable: root.data[27] == "N/D"; }
+            TouchArea { clicked => { root.action(7); } }
+        }
+        Panel { x: 8px; y: 140px; width: 295px; height: 30px;
+            Label { x: 9px; width: 30px; text: "⇄"; font-size: 25px; color: #00efb2; }
+            Label { x: 38px; width: 120px; text: root.eth-name; font-size: 12px; font-weight: 700; }
+            Label { x: 169px; width: 75px; text: "● " + root.data[28]; color: root.data[28] == "N/D" ? #93a5b3 : !(root.data[28] == "UP" || root.data[28] == "ATIVO" || root.data[28] == "ATIVA" || root.data[28] == "ONLINE" || root.data[28] == "ESCUTA" || root.data[28] == "CONECTADO" || root.data[28] == "IP LOCAL") ? #ff526d : #00efb2; font-size: 10px; }
+            Toggle { x: 248px; y: 6px; active: root.data[28] == "ATIVO"; unavailable: root.data[28] == "N/D"; }
+            TouchArea { clicked => { root.action(8); } }
+        }
+    }
+
+    Panel { x: 323px; y: 245px; width: 312px; height: 183px;
+        Label { x: 13px; y: 1px; width: 31px; height: 35px; text: "♢"; font-size: 31px; color: #00efb2; }
+        Label { x: 50px; y: 4px; width: 240px; height: 18px; text: "PORTAS LOCAIS"; font-size: 14px; font-weight: 800; }
+        Label { x: 50px; y: 23px; width: 250px; height: 12px; text: "Portas abertas no Raspberry Pi"; font-size: 9px; }
+        Panel { x: 8px; y: 39px; width: 295px; height: 72px;
+            Label { x: 9px; y: 2px; width: 65px; height: 14px; text: "PROTOCOLO"; font-size: 8px; font-weight: 700; }
+            Label { x: 76px; y: 2px; width: 45px; height: 14px; text: "PORTA"; font-size: 8px; font-weight: 700; }
+            Label { x: 125px; y: 2px; width: 101px; height: 14px; text: "DESCRIÇÃO"; font-size: 8px; font-weight: 700; }
+            Label { x: 233px; y: 2px; width: 60px; height: 14px; text: "STATUS"; font-size: 8px; font-weight: 700; }
+            Rectangle { x: 1px; y: 17px; width: 293px; height: 1px; background: #3b7288; }
+            for port[index] in ["22", "53", "80"]: Rectangle { x: 1px; y: 18px + index * 17px; width: 293px; height: 17px; background: index == 1 ? #06202c : #04131c;
+                Label { x: 8px; width: 65px; text: "TCP"; font-size: 9px; }
+                Label { x: 75px; width: 45px; text: port; font-size: 9px; }
+                Label { x: 124px; width: 102px; text: index == 0 ? "SSH" : "Serviço local"; font-size: 9px; font-weight: 600; }
+                Label { x: 232px; width: 60px; text: "● " + root.data[29 + index]; font-size: 7px; color: root.data[29 + index] == "N/D" ? #93a5b3 : !(root.data[29 + index] == "UP" || root.data[29 + index] == "ATIVO" || root.data[29 + index] == "ATIVA" || root.data[29 + index] == "ONLINE" || root.data[29 + index] == "ESCUTA" || root.data[29 + index] == "CONECTADO" || root.data[29 + index] == "IP LOCAL") ? #ff526d : #00efb2; }
+            }
+        }
+        Panel { x: 8px; y: 121px; width: 295px; height: 46px;
+            Label { x: 40px; y: 4px; width: 100px; height: 17px; text: "Atualização:"; font-size: 12px; font-weight: 700; }
+            Label { x: 144px; y: 4px; width: 90px; height: 17px; text: root.data[32]; color: root.data[32] == "N/D" ? #93a5b3 : root.data[32] == "ATIVA" ? #00efb2 : #ff526d; font-size: 11px; font-weight: 700; }
+            Label { x: 40px; y: 25px; width: 202px; height: 14px; text: root.data[33]; font-size: 8px; color: #d3e2ed; }
+            Toggle { x: 244px; y: 7px; active: root.data[32] == "ATIVA"; }
+            Label { x: 240px; y: 28px; width: 48px; height: 12px; text: root.data[32] == "ATIVA" ? "PAUSAR" : "RETOMAR"; horizontal-alignment: center; font-size: 7px; color: #aac7da; }
+            TouchArea { clicked => { root.action(9); } }
+        }
+    }
+
+    Command { x: 5px; y: 437px; width: 159px; height: 32px; text: "Interfaces"; activated => { root.action(1); } }
+    Command { x: 169px; y: 437px; width: 148px; height: 32px; text: "Rotas"; activated => { root.action(2); } }
+    Command { x: 323px; y: 437px; width: 148px; height: 32px; text: "Serviços"; activated => { root.action(3); } }
+    Command { x: 477px; y: 437px; width: 158px; height: 32px; text: "Configurações"; border-color: #00e3ed; background: #073342; activated => { root.action(4); } }
+
+    if root.data[34] != "": Rectangle {
+        width: parent.width; height: parent.height; background: #000b12df;
+        TouchArea { }
+        Panel { x: 35px; y: 52px; width: 570px; height: 376px; border-color: #00d5c6; background: #051923;
+            Label { x: 20px; y: 15px; width: 475px; height: 26px; text: root.data[34]; font-size: 19px; font-weight: 700; color: #00efb2; }
+            Command { x: 515px; y: 12px; width: 36px; height: 30px; text: "×"; activated => { root.action(0); } }
+            Rectangle { x: 20px; y: 51px; width: 530px; height: 1px; background: #36697a; }
+            Label { x: 20px; y: 65px; width: 530px; height: 250px; text: root.data[35]; vertical-alignment: top; wrap: word-wrap; font-size: 13px; overflow: clip; }
+            if root.data[36] != "": Command { x: 20px; y: 328px; width: 405px; height: 32px; text: root.data[36]; activated => { root.action(10); } }
+            Command { x: 435px; y: 328px; width: 115px; height: 32px; text: "Fechar"; activated => { root.action(0); } }
+        }
+    }
+}
