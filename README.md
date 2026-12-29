@@ -10,7 +10,11 @@
 
 [Montagem](#da-bancada-ao-primeiro-boot) · [Instalação](#instalar-e-compilar) · [Operação](#usar-o-painel) · [Testes](#verificar-a-instalação)
 
-![Trailer silencioso da aplicação em execução com dados simulados](docs/trailer.gif)
+[![NetBerry em 3D com visor de 3,5 polegadas. Clique para abrir o trailer com som.](docs/trailer.gif)](https://github.com/eep0x10/NetBerry-Slint/raw/refs/heads/main/docs/NetBerry.mp4)
+
+**[▶ Trailer de lançamento com som · 36 s · Full HD](https://github.com/eep0x10/NetBerry-Slint/raw/refs/heads/main/docs/NetBerry.mp4)**
+
+*Conceito 3D do dispositivo com gravações da aplicação em modo de demonstração e trilha instrumental original. A montagem é ilustrativa.*
 
 </div>
 
