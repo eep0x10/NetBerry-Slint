@@ -1,127 +1,102 @@
 #!/usr/bin/env bash
 set -euo pipefail
-
 usage() {
-    cat <<'EOF'
-NetBerry Slint prerequisites (Debian / Raspberry Pi OS 64-bit)
+cat <<'EOF'
+NetBerry — Raspberry Pi OS / Debian 64-bit
+bash scripts/setup.sh --runtime [--tools] [--install]
+bash scripts/setup.sh --build
+bash scripts/setup.sh --check [--build] [--tools]
+bash scripts/setup.sh --observer eth0 --install
 
-Usage: bash scripts/setup.sh --help | --check | --runtime [--build] | --build
-  --help     Show this help.
-  --check    Check runtime and build prerequisites, offline and without writes.
-             Exit 1 if any prerequisite is missing.
-  --runtime  Install X11/software-renderer runtime packages through sudo apt-get.
-  --build    Install native build prerequisites through sudo apt-get.
-             Rust is installed separately by your normal user; see instructions.
+--runtime   Bibliotecas e utilitários da aplicação, via APT.
+--tools     nmap, tcpdump, dig, ethtool, sqlite3 e sudo.
+--build     Compilador C e bibliotecas de desenvolvimento. Rust é do usuário.
+--check     Verificação local sem instalação ou acesso à internet.
+--install   Instala bin/netberry (ou target/release/netberry) em /usr/local/bin.
+--observer  Instala e inicia observador passivo opcional na interface indicada.
+--help      Esta ajuda.
 
-Supported: aarch64 Raspberry Pi; amd64 accepted for development.
-The script does not enable services, configure Tailscale, or change connections.
-APT may start services as part of package installation; installing the NetworkManager
-editor may pull in NetworkManager and affect network management on an existing host.
-Review the package plan shown by APT before accepting it.
+Execute como usuário normal. O plano APT exige confirmação.
+Instalar NetworkManager pode afetar uma configuração de rede preexistente.
+Tailscale, Responder e auxiliares v1 não são baixados ou habilitados.
+O observador opcional lê apenas cabeçalhos EAPOL/MACsec.
 EOF
 }
-
-runtime_packages=(
-    libfontconfig1 libxkbcommon0 libx11-6 libx11-xcb1 libxcb1
-    libxcb-shape0 libxcb-xfixes0 libxrandr2 libxi6 libxcursor1 libxinerama1
-    fonts-dejavu-core xwayland iproute2 network-manager network-manager-gnome xterm
-)
-build_packages=(build-essential pkg-config libfontconfig1-dev libxkbcommon-dev curl ca-certificates)
-check=false
-runtime=false
-build=false
-[[ $# -gt 0 ]] || { usage; exit 2; }
-for arg in "$@"; do
-    case "$arg" in
-        --help|-h) usage; exit 0 ;;
-        --check) check=true ;;
-        --runtime) runtime=true ;;
-        --build) build=true ;;
-        *) printf 'Unknown option: %s\n' "$arg" >&2; usage >&2; exit 2 ;;
-    esac
+runtime=false; tools=false; build=false; check=false; install=false; observer=""
+(( $# )) || { usage; exit 2; }
+while (( $# )); do
+ case "$1" in
+ --help|-h) usage;exit 0;;
+ --runtime) runtime=true;;
+ --tools) tools=true;;
+ --build) build=true;;
+ --check) check=true;;
+ --install) install=true;;
+ --observer) shift; (( $# )) || { echo 'Informe uma interface.' >&2;exit 2; };observer="$1";;
+ *) echo "Opção desconhecida: $1" >&2;exit 2;;
+ esac;shift
 done
-if $check && { $runtime || $build; }; then
-    echo '--check cannot be combined with installation modes.' >&2
-    exit 2
-fi
-
-[[ -r /etc/os-release ]] || { echo 'Missing /etc/os-release.' >&2; exit 1; }
-# OS metadata is supplied by the local operating system.
 . /etc/os-release
-case "${ID:-}" in
-    debian|raspbian) ;;
-    *)
-        if [[ " ${ID_LIKE:-} " != *' debian '* ]]; then
-            echo 'This script requires Debian or a Debian-derived Raspberry Pi OS.' >&2
-            exit 1
-        fi
-        ;;
-esac
-case "$(uname -m)" in
-    aarch64) ;;
-    x86_64) echo 'Warning: amd64 development host; this does not validate Raspberry Pi hardware.' >&2 ;;
-    *) echo 'A 64-bit aarch64 or amd64 system is required.' >&2; exit 1 ;;
-esac
-command -v dpkg-query >/dev/null || { echo 'dpkg-query is required.' >&2; exit 1; }
-case "$(dpkg --print-architecture)" in
-    arm64|amd64) ;;
-    *) echo 'A 64-bit arm64 or amd64 Debian userland is required.' >&2; exit 1 ;;
-esac
-
-rust_instructions() {
-    cat <<'EOF'
-Rust must be installed as your normal user, separately from sudo/apt:
-  rustup_script=$(mktemp)
-  curl --proto '=https' --tlsv1.2 -fSLo "$rustup_script" https://sh.rustup.rs
-  less "$rustup_script"
-  sh "$rustup_script" --profile minimal --default-toolchain stable
-  rm -- "$rustup_script"
-  . "$HOME/.cargo/env"
-Download and inspect the official rustup installer before running it.
-Never run rustup using sudo or as root. Then rerun --check.
-EOF
-}
-
+case " ${ID:-} ${ID_LIKE:-} " in *" debian "*|*" raspbian "*) ;; *) echo 'Requer Debian ou Raspberry Pi OS.' >&2;exit 1;;esac
+case "$(uname -m)/$(dpkg --print-architecture)" in aarch64/arm64) ;;x86_64/amd64) echo 'Host x86-64 de desenvolvimento; não comprova Pi físico.' >&2;;*) echo 'Requer sistema de 64 bits ARM64 ou AMD64.' >&2;exit 1;;esac
+runtime_packages=(libfontconfig1 libxkbcommon0 libxkbcommon-x11-0 libx11-6 libx11-xcb1 libxcb1 libxcb-shape0 libxcb-xfixes0 libxrandr2 libxi6 libxcursor1 libxinerama1 fonts-dejavu-core xwayland iproute2 network-manager network-manager-gnome xterm xclip dnsutils)
+tool_packages=(nmap tcpdump ethtool sqlite3 sudo)
+build_packages=(build-essential pkg-config libfontconfig1-dev libxkbcommon-dev curl ca-certificates)
+if [[ -n "$observer" ]] && [[ ! "$observer" =~ ^[[:alnum:]_][[:alnum:]_.-]{0,14}$ ]]; then echo 'Interface inválida.' >&2;exit 2;fi
 if $check; then
-    missing=0
-    for package in "${runtime_packages[@]}" "${build_packages[@]}"; do
-        if [[ "$(dpkg-query -W -f='${Status}' "$package" 2>/dev/null || true)" != 'install ok installed' ]]; then
-            printf 'Missing package: %s\n' "$package"
-            missing=1
-        fi
-    done
-    for cmd in ip nmcli nm-connection-editor xterm Xwayland cc make pkg-config curl rustc cargo; do
-        if ! command -v "$cmd" >/dev/null 2>&1; then
-            printf 'Missing command: %s\n' "$cmd"
-            missing=1
-        fi
-    done
-    if (( missing )); then
-        echo 'Install missing runtime/build packages using the corresponding mode.'
-        if ! command -v cargo >/dev/null || ! command -v rustc >/dev/null; then
-            rust_instructions
-        fi
-        exit 1
-    fi
-    echo 'Runtime and build prerequisites are present (package/command check only).'
-    exit 0
+ $install && { echo '--check não pode instalar.' >&2;exit 2; }
+ [[ -z "$observer" ]] || { echo '--check não pode habilitar serviço.' >&2;exit 2; }
+ missing=0; packages=("${runtime_packages[@]}")
+ $tools && packages+=("${tool_packages[@]}")
+ $build && packages+=("${build_packages[@]}")
+ for package in "${packages[@]}";do
+  if [[ "$(dpkg-query -W -f='${Status}' "$package" 2>/dev/null || true)" != 'install ok installed' ]];then echo "Falta pacote: $package";missing=1;fi
+ done
+ if $build;then for cmd in cargo rustc cc pkg-config;do command -v "$cmd" >/dev/null || { echo "Falta comando: $cmd";missing=1; };done;fi
+ command -v nmcli >/dev/null || { echo 'Falta nmcli.';missing=1; }
+ echo 'Dependências verificadas. Permissões e hardware precisam de teste no aparelho.'
+ exit "$missing"
 fi
-
-if (( EUID == 0 )); then
-    echo 'Run this script as your normal user; it invokes sudo only for APT.' >&2
-    exit 1
-fi
-command -v sudo >/dev/null || { echo 'sudo is required for installation.' >&2; exit 1; }
+(( EUID != 0 )) || { echo 'Use sua conta normal. O script chama sudo somente nas etapas administrativas.' >&2;exit 1; }
+command -v sudo >/dev/null || { echo 'sudo ausente; configure administração no sistema.' >&2;exit 1; }
 packages=()
-if $runtime; then
-    echo 'APT may install/start NetworkManager as a dependency of its connection editor.'
-    echo 'Review the APT plan carefully on a remotely connected or already configured host.'
-    packages+=("${runtime_packages[@]}")
-fi
+$runtime && packages+=("${runtime_packages[@]}")
+$tools && packages+=("${tool_packages[@]}")
 $build && packages+=("${build_packages[@]}")
-sudo apt-get update
-sudo apt-get install --no-install-recommends "${packages[@]}"
-if $build && { ! command -v rustc >/dev/null || ! command -v cargo >/dev/null; }; then
-    rust_instructions
+if (( ${#packages[@]} ));then
+ echo 'Confira o plano APT antes de aceitar. Nenhum perfil de rede será editado.'
+ sudo apt-get update
+ sudo apt-get install --no-install-recommends "${packages[@]}"
 fi
-echo 'APT prerequisites installed. Run --check to check runtime and build prerequisites.'
+root="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+if $install;then
+ candidate="$root/bin/netberry"
+ [[ -f "$candidate" ]] || candidate="$root/target/release/netberry"
+ [[ -f "$candidate" ]] || { echo 'Executável ausente. Extraia o pacote ARM64 completo ou compile --release.' >&2;exit 1; }
+ "$candidate" --version
+ "$candidate" --self-test
+ sudo install -m 0755 "$candidate" /usr/local/bin/netberry
+ echo 'Executável instalado. Teste: netberry --demo --fullscreen'
+fi
+if [[ -n "$observer" ]];then
+ [[ -x /usr/local/bin/netberry ]] || { echo 'Execute --install primeiro.' >&2;exit 1; }
+ [[ -d "/sys/class/net/$observer" ]] || { echo "Interface $observer não existe." >&2;exit 1; }
+ sudo install -m 0644 "$root/scripts/netberry-auth@.service" /etc/systemd/system/netberry-auth@.service
+ sudo systemctl daemon-reload
+ sudo systemctl enable --now "netberry-auth@$observer.service"
+ echo "Observador iniciado. Desfazer: sudo systemctl disable --now netberry-auth@$observer.service"
+fi
+if $build && ! command -v cargo >/dev/null;then
+cat <<'EOF'
+Instale Rust com sua conta normal, sem sudo.
+Baixe o instalador oficial para um arquivo e revise antes de executar.
+  curl --proto '=https' --tlsv1.2 -fSLo /tmp/netberry-rustup.sh https://sh.rustup.rs
+  less /tmp/netberry-rustup.sh
+  sh /tmp/netberry-rustup.sh --profile minimal --default-toolchain stable
+  . "$HOME/.cargo/env"
+Depois compile: CARGO_BUILD_JOBS=1 cargo build --release --locked
+EOF
+fi
+echo 'Concluído. O painel não deve ser executado como root.'
+echo 'Para captura e reset, autorize sudo em um terminal com sudo -v antes de abrir o painel.'
+echo 'Não é criada regra sudoers nem removida proteção do sistema.'

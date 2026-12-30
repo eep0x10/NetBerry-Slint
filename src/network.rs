@@ -133,7 +133,10 @@ fn neighbors(output: &str) -> String {
     let mut rows = Vec::new();
     for line in output.lines().take(512) {
         let parts: Vec<_> = line.split_whitespace().collect();
-        let Some(ip) = parts.first().and_then(|value| value.parse::<Ipv4Addr>().ok()) else {
+        let Some(ip) = parts
+            .first()
+            .and_then(|value| value.parse::<Ipv4Addr>().ok())
+        else {
             continue;
         };
         let mac = parts
@@ -149,8 +152,15 @@ fn neighbors(output: &str) -> String {
             .find(|part| {
                 matches!(
                     *part,
-                    "INCOMPLETE" | "REACHABLE" | "STALE" | "DELAY" | "PROBE" | "FAILED"
-                        | "NOARP" | "PERMANENT" | "NONE"
+                    "INCOMPLETE"
+                        | "REACHABLE"
+                        | "STALE"
+                        | "DELAY"
+                        | "PROBE"
+                        | "FAILED"
+                        | "NOARP"
+                        | "PERMANENT"
+                        | "NONE"
                 )
             })
             .unwrap_or("DESCONHECIDO");
@@ -185,7 +195,9 @@ pub fn change_mac(iface: &str, mac: &str) -> Result<String, String> {
     }
     let mac = mac.to_ascii_uppercase();
     apply_mac(iface, &mac)?;
-    Ok(format!("MAC {mac} configurado e conexão reativada em {iface}."))
+    Ok(format!(
+        "MAC {mac} configurado e conexão reativada em {iface}."
+    ))
 }
 
 /// Restores the permanent hardware address through the same active connection.
@@ -194,39 +206,81 @@ pub fn reset_mac(iface: &str) -> Result<String, String> {
         return Err("Interface inválida.".to_owned());
     }
     apply_mac(iface, "permanent")?;
-    Ok(format!("MAC permanente configurado e conexão reativada em {iface}."))
+    Ok(format!(
+        "MAC permanente configurado e conexão reativada em {iface}."
+    ))
 }
 
 fn apply_mac(iface: &str, mac: &str) -> Result<(), String> {
     let output = command(
         "nmcli",
-        &["--wait", "3", "--terse", "--get-values", "GENERAL.CON-UUID", "device", "show", iface],
+        &[
+            "--wait",
+            "3",
+            "--terse",
+            "--get-values",
+            "GENERAL.CON-UUID",
+            "device",
+            "show",
+            iface,
+        ],
     )?;
     let uuid = output.trim();
     if !valid_uuid(uuid) {
-        return Err("A interface não possui uma conexão ativa válida no NetworkManager.".to_owned());
+        return Err(
+            "A interface não possui uma conexão ativa válida no NetworkManager.".to_owned(),
+        );
     }
     let connection_type = command(
         "nmcli",
-        &["--wait", "3", "--terse", "--get-values", "connection.type", "connection", "show", "uuid", uuid],
+        &[
+            "--wait",
+            "3",
+            "--terse",
+            "--get-values",
+            "connection.type",
+            "connection",
+            "show",
+            "uuid",
+            uuid,
+        ],
     )?;
     if connection_type.trim() != "802-3-ethernet" {
-        return Err("A alteração está disponível somente para uma conexão Ethernet ativa.".to_owned());
+        return Err(
+            "A alteração está disponível somente para uma conexão Ethernet ativa.".to_owned(),
+        );
     }
     command(
         "nmcli",
-        &["--wait", "3", "connection", "modify", "uuid", uuid, "802-3-ethernet.cloned-mac-address", mac],
+        &[
+            "--wait",
+            "3",
+            "connection",
+            "modify",
+            "uuid",
+            uuid,
+            "802-3-ethernet.cloned-mac-address",
+            mac,
+        ],
     )?;
     command(
         "nmcli",
-        &["--wait", "3", "connection", "up", "uuid", uuid, "ifname", iface],
+        &[
+            "--wait",
+            "3",
+            "connection",
+            "up",
+            "uuid",
+            uuid,
+            "ifname",
+            iface,
+        ],
     )
-    .map_err(|error| {
-        format!("O MAC foi salvo no perfil, mas a reativação falhou: {error}")
-    })?;
+    .map_err(|error| format!("O MAC foi salvo no perfil, mas a reativação falhou: {error}"))?;
     Ok(())
 }
 
+#[cfg(test)]
 pub fn demo_neighbors() -> String {
     format!(
         "DEMONSTRAÇÃO · dados fictícios\n{}",
@@ -242,7 +296,17 @@ mod tests {
     fn accepts_only_complete_nonzero_unicast_macs() {
         assert!(valid_mac("02:ab:CD:12:34:56"));
         assert!(valid_mac("00:11:22:33:44:55"));
-        for value in ["", "00:00:00:00:00:00", "FF:FF:FF:FF:FF:FF", "01:00:5e:00:00:01", "02-00-00-00-00-01", "02:00:00:00:00:0G", "02:00:00:00:00", "02:00:00:00:00:01\n", "é2:00:00:00:00:01"] {
+        for value in [
+            "",
+            "00:00:00:00:00:00",
+            "FF:FF:FF:FF:FF:FF",
+            "01:00:5e:00:00:01",
+            "02-00-00-00-00-01",
+            "02:00:00:00:00:0G",
+            "02:00:00:00:00",
+            "02:00:00:00:00:01\n",
+            "é2:00:00:00:00:01",
+        ] {
             assert!(!valid_mac(value), "accepted {value:?}");
         }
     }
@@ -252,7 +316,17 @@ mod tests {
         for value in ["eth0", "enp2s0", "eth0.100", "br_test-1"] {
             assert!(valid_interface(value));
         }
-        for value in ["", ".", "..", "-eth0", "../eth0", "eth0;id", "eth0\n", "long-interface-name", "eth 0"] {
+        for value in [
+            "",
+            ".",
+            "..",
+            "-eth0",
+            "../eth0",
+            "eth0;id",
+            "eth0\n",
+            "long-interface-name",
+            "eth 0",
+        ] {
             assert!(!valid_interface(value));
         }
     }
@@ -260,7 +334,12 @@ mod tests {
     #[test]
     fn uuid_must_be_one_complete_identifier() {
         assert!(valid_uuid("00000000-0000-4000-8000-000000000001"));
-        for value in ["--", "00000000-0000-0000-0000-000000000000", "00000000-0000-4000-8000-000000000001\nextra", "000000000000-4000-8000-000000000001"] {
+        for value in [
+            "--",
+            "00000000-0000-0000-0000-000000000000",
+            "00000000-0000-4000-8000-000000000001\nextra",
+            "000000000000-4000-8000-000000000001",
+        ] {
             assert!(!valid_uuid(value));
         }
     }
@@ -280,7 +359,12 @@ mod tests {
     fn empty_cache_and_demo_are_explicit() {
         assert!(neighbors("").contains("Nenhuma varredura"));
         let demo = demo_neighbors();
-        for text in ["DEMONSTRAÇÃO", "192.0.2.10", "198.51.100.20", "203.0.113.30"] {
+        for text in [
+            "DEMONSTRAÇÃO",
+            "192.0.2.10",
+            "198.51.100.20",
+            "203.0.113.30",
+        ] {
             assert!(demo.contains(text));
         }
     }

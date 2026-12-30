@@ -83,6 +83,29 @@ export component Dashboard inherits Window {
     in property <string> eth-name: "eth1";
     in-out property <string> mac-input;
     callback action(int);
+    callback selected(int);
+    in property <[string]> items;
+    in property <int> dialog-mode: 0;
+    in property <bool> busy: false;
+    in-out property <string> edit-ip;
+    in-out property <string> edit-prefix;
+    in-out property <string> edit-gateway;
+    in-out property <string> edit-dns;
+    in-out property <string> edit-ssid;
+    in-out property <string> edit-hostname;
+    in-out property <string> edit-password;
+    in-out property <string> domain-input;
+    in-out property <string> target-input;
+    in property <string> form-status;
+    in property <[string]> field-hints;
+    in-out property <int> input-target: 0;
+    in-out property <bool> keyboard-open: false;
+    private property <string> keyboard-value: input-target == 1 ? edit-ip : input-target == 2 ? edit-prefix : input-target == 3 ? edit-gateway : input-target == 4 ? edit-dns : input-target == 5 ? mac-input : input-target == 6 ? edit-ssid : input-target == 7 ? edit-password : input-target == 8 ? domain-input : input-target == 10 ? edit-hostname : target-input;
+    callback keyboard(string);
+    in-out property <bool> keyboard-shift:false;
+    function key(k: string) {root.keyboard(k);}
+
+
 
     Panel { x: 5px; y: 5px; width: 630px; height: 44px;
         RaspberryMark { x: 13px; y: 3px; width: 27px; height: 37px; }
@@ -152,18 +175,20 @@ export component Dashboard inherits Window {
             Label { x: 48px; y: 3px; width: 150px; height: 17px; text: "Tailscale / Wi-Fi"; font-size: 12px; font-weight: 700; }
             Label { x: 50px; y: 22px; width: 170px; height: 15px; text: root.data[17]; font-size: 10px; }
             Badge { x: 200px; y: 7px; width: 88px; text: root.data[18]; }
-            TouchArea { clicked => { root.action(7); } }
+            TouchArea { clicked => { root.action(33); } }
         }
-        Rectangle { x: 9px; y: 134px; width: 146px; height: 40px; border-color: root.data[19] == "N/D" ? #718695 : !(root.data[19] == "UP" || root.data[19] == "ATIVO" || root.data[19] == "ATIVA" || root.data[19] == "ONLINE" || root.data[19] == "ESCUTA" || root.data[19] == "CONECTADO" || root.data[19] == "IP LOCAL") ? #ff405e : #00edb0; border-width: 1px; border-radius: 4px; background: root.data[19] == "N/D" ? #13232e : !(root.data[19] == "UP" || root.data[19] == "ATIVO" || root.data[19] == "ATIVA" || root.data[19] == "ONLINE" || root.data[19] == "ESCUTA" || root.data[19] == "CONECTADO" || root.data[19] == "IP LOCAL") ? #210711 : #00291f;
+        Rectangle { x: 9px; y: 134px; width: 146px; height: 40px; border-color: root.data[19] == "N/D" ? #718695 : !(root.data[19] == "UP" || root.data[19] == "ATIVO" || root.data[19] == "ATIVA" || root.data[19] == "ONLINE" || root.data[19] == "ESCUTA" || root.data[19] == "CONECTADO" || root.data[19] == "IP LOCAL" || root.data[19] == "DETECTADO") ? #ff405e : #00edb0; border-width: 1px; border-radius: 4px; background: root.data[19] == "N/D" ? #13232e : !(root.data[19] == "UP" || root.data[19] == "ATIVO" || root.data[19] == "ATIVA" || root.data[19] == "ONLINE" || root.data[19] == "ESCUTA" || root.data[19] == "CONECTADO" || root.data[19] == "IP LOCAL" || root.data[19] == "DETECTADO") ? #210711 : #00291f;
             Label { y: 2px; height: 16px; text: "802.1X / EAP"; horizontal-alignment: center; font-weight: 700; }
-            Label { y: 21px; height: 15px; text: root.data[19]; horizontal-alignment: center; color: root.data[19] == "N/D" ? #93a5b3 : !(root.data[19] == "UP" || root.data[19] == "ATIVO" || root.data[19] == "ATIVA" || root.data[19] == "ONLINE" || root.data[19] == "ESCUTA" || root.data[19] == "CONECTADO" || root.data[19] == "IP LOCAL") ? #ff526d : #00efb2; font-size: 10px; font-weight: 700; }
+            Label { y: 21px; height: 15px; text: root.data[19]; horizontal-alignment: center; color: root.data[19] == "N/D" ? #93a5b3 : !(root.data[19] == "UP" || root.data[19] == "ATIVO" || root.data[19] == "ATIVA" || root.data[19] == "ONLINE" || root.data[19] == "ESCUTA" || root.data[19] == "CONECTADO" || root.data[19] == "IP LOCAL" || root.data[19] == "DETECTADO") ? #ff526d : #00efb2; font-size: 10px; font-weight: 700; }
         }
-        Rectangle { x: 160px; y: 134px; width: 143px; height: 40px; border-color: root.data[20] == "N/D" ? #718695 : !(root.data[20] == "UP" || root.data[20] == "ATIVO" || root.data[20] == "ATIVA" || root.data[20] == "ONLINE" || root.data[20] == "ESCUTA" || root.data[20] == "CONECTADO" || root.data[20] == "IP LOCAL") ? #ff405e : #00edb0; border-width: 1px; border-radius: 4px; background: root.data[20] == "N/D" ? #13232e : !(root.data[20] == "UP" || root.data[20] == "ATIVO" || root.data[20] == "ATIVA" || root.data[20] == "ONLINE" || root.data[20] == "ESCUTA" || root.data[20] == "CONECTADO" || root.data[20] == "IP LOCAL") ? #210711 : #00291f;
+        Rectangle { x: 160px; y: 134px; width: 143px; height: 40px; border-color: root.data[20] == "N/D" ? #718695 : !(root.data[20] == "UP" || root.data[20] == "ATIVO" || root.data[20] == "ATIVA" || root.data[20] == "ONLINE" || root.data[20] == "ESCUTA" || root.data[20] == "CONECTADO" || root.data[20] == "IP LOCAL" || root.data[20] == "DETECTADO") ? #ff405e : #00edb0; border-width: 1px; border-radius: 4px; background: root.data[20] == "N/D" ? #13232e : !(root.data[20] == "UP" || root.data[20] == "ATIVO" || root.data[20] == "ATIVA" || root.data[20] == "ONLINE" || root.data[20] == "ESCUTA" || root.data[20] == "CONECTADO" || root.data[20] == "IP LOCAL" || root.data[20] == "DETECTADO") ? #210711 : #00291f;
             Label { y: 2px; height: 16px; text: "MACsec"; horizontal-alignment: center; font-weight: 700; }
-            Label { y: 21px; height: 15px; text: root.data[20]; horizontal-alignment: center; color: root.data[20] == "N/D" ? #93a5b3 : !(root.data[20] == "UP" || root.data[20] == "ATIVO" || root.data[20] == "ATIVA" || root.data[20] == "ONLINE" || root.data[20] == "ESCUTA" || root.data[20] == "CONECTADO" || root.data[20] == "IP LOCAL") ? #ff526d : #00efb2; font-size: 10px; font-weight: 700; }
+            Label { y: 21px; height: 15px; text: root.data[20]; horizontal-alignment: center; color: root.data[20] == "N/D" ? #93a5b3 : !(root.data[20] == "UP" || root.data[20] == "ATIVO" || root.data[20] == "ATIVA" || root.data[20] == "ONLINE" || root.data[20] == "ESCUTA" || root.data[20] == "CONECTADO" || root.data[20] == "IP LOCAL" || root.data[20] == "DETECTADO") ? #ff526d : #00efb2; font-size: 10px; font-weight: 700; }
         }
     }
 
+    TouchArea {x:331px;y:189px;width:143px;height:40px;clicked=>{root.action(34);}}
+    TouchArea {x:483px;y:189px;width:143px;height:40px;clicked=>{root.action(35);}}
     Panel { x: 5px; y: 245px; width: 312px; height: 183px;
         Label { x: 13px; y: 1px; width: 32px; height: 35px; text: "⇄"; font-size: 30px; color: #00efb2; }
         Label { x: 50px; y: 4px; width: 240px; height: 18px; text: "ROTAS E SERVIÇOS"; font-size: 14px; font-weight: 800; }
@@ -184,12 +209,13 @@ export component Dashboard inherits Window {
             Label { x: 173px; y: 38px; width: 60px; height: 16px; text: root.data[25]; font-size: 10px; }
             Label { x: 237px; y: 38px; width: 56px; height: 16px; text: "● " + root.data[26]; font-size: 8px; color: root.data[26] == "N/D" ? #93a5b3 : !(root.data[26] == "UP" || root.data[26] == "ATIVO" || root.data[26] == "ATIVA" || root.data[26] == "ONLINE" || root.data[26] == "ESCUTA" || root.data[26] == "CONECTADO" || root.data[26] == "IP LOCAL") ? #ff526d : #00efb2; }
         }
+        TouchArea {x:8px;y:39px;width:295px;height:57px;clicked=>{root.action(2);}}
         Panel { x: 8px; y: 103px; width: 295px; height: 30px;
             Label { x: 9px; width: 30px; text: "⇄"; font-size: 25px; color: #00efb2; }
             Label { x: 38px; width: 120px; text: "Tailscale"; font-size: 12px; font-weight: 700; }
             Label { x: 169px; width: 75px; text: "● " + root.data[27]; color: root.data[27] == "N/D" ? #93a5b3 : !(root.data[27] == "UP" || root.data[27] == "ATIVO" || root.data[27] == "ATIVA" || root.data[27] == "ONLINE" || root.data[27] == "ESCUTA" || root.data[27] == "CONECTADO" || root.data[27] == "IP LOCAL") ? #ff526d : #00efb2; font-size: 10px; }
             Toggle { x: 248px; y: 6px; active: root.data[27] == "ATIVO"; unavailable: root.data[27] == "N/D"; }
-            TouchArea { clicked => { root.action(7); } }
+            TouchArea { clicked => { root.action(33); } }
         }
         Panel { x: 8px; y: 140px; width: 295px; height: 30px;
             Label { x: 9px; width: 30px; text: "⇄"; font-size: 25px; color: #00efb2; }
@@ -211,23 +237,24 @@ export component Dashboard inherits Window {
             Label { x: 233px; y: 2px; width: 60px; height: 14px; text: "STATUS"; font-size: 8px; font-weight: 700; }
             Rectangle { x: 1px; y: 17px; width: 293px; height: 1px; background: #3b7288; }
             for port[index] in ["22", "53", "80"]: Rectangle { x: 1px; y: 18px + index * 17px; width: 293px; height: 17px; background: index == 1 ? #06202c : #04131c;
-                Label { x: 8px; width: 65px; text: "TCP"; font-size: 9px; }
-                Label { x: 75px; width: 45px; text: port; font-size: 9px; }
-                Label { x: 124px; width: 102px; text: index == 0 ? "SSH" : "Serviço local"; font-size: 9px; font-weight: 600; }
+                Label { x: 8px; width: 65px; text: root.data[39 + index * 3]; font-size: 9px; }
+                Label { x: 75px; width: 45px; text: root.data[40 + index * 3]; font-size: 9px; }
+                Label { x: 124px; width: 102px; text: root.data[41 + index * 3]; font-size: 9px; font-weight: 600; }
                 Label { x: 232px; width: 60px; text: "● " + root.data[29 + index]; font-size: 7px; color: root.data[29 + index] == "N/D" ? #93a5b3 : !(root.data[29 + index] == "UP" || root.data[29 + index] == "ATIVO" || root.data[29 + index] == "ATIVA" || root.data[29 + index] == "ONLINE" || root.data[29 + index] == "ESCUTA" || root.data[29 + index] == "CONECTADO" || root.data[29 + index] == "IP LOCAL") ? #ff526d : #00efb2; }
             }
         }
+        TouchArea { x: 8px; y: 39px; width: 295px; height: 73px; clicked => { root.action(38); } }
         Panel { x: 8px; y: 121px; width: 295px; height: 46px;
-            Label { x: 40px; y: 4px; width: 100px; height: 17px; text: "Atualização:"; font-size: 12px; font-weight: 700; }
-            Label { x: 144px; y: 4px; width: 90px; height: 17px; text: root.data[32]; color: root.data[32] == "N/D" ? #93a5b3 : root.data[32] == "ATIVA" ? #00efb2 : #ff526d; font-size: 11px; font-weight: 700; }
-            Label { x: 40px; y: 25px; width: 202px; height: 14px; text: root.data[33]; font-size: 8px; color: #d3e2ed; }
-            Toggle { x: 244px; y: 7px; active: root.data[32] == "ATIVA"; }
-            Label { x: 240px; y: 28px; width: 48px; height: 12px; text: root.data[32] == "ATIVA" ? "PAUSAR" : "RETOMAR"; horizontal-alignment: center; font-size: 7px; color: #aac7da; }
-            TouchArea { clicked => { root.action(9); } }
+            Label { x: 40px; y: 4px; width: 100px; height: 17px; text: "Responder:"; font-size: 12px; font-weight: 700; }
+            Label { x: 144px; y: 4px; width: 90px; height: 17px; text: root.data[37]; color: root.data[37] == "ATIVO" ? #00efb2 : #ff526d; font-size: 11px; font-weight: 700; }
+            Label { x: 40px; y: 25px; width: 202px; height: 14px; text: root.data[38]; font-size: 8px; color: #d3e2ed; }
+            Toggle { x: 244px; y: 7px; active: root.data[37] == "ATIVO"; unavailable: root.data[37] == "INDISP."; }
+            Label { x: 240px; y: 28px; width: 48px; height: 12px; text: "ESTADO"; horizontal-alignment: center; font-size: 7px; color: #aac7da; }
+            TouchArea { clicked => { root.action(36); } }
         }
     }
 
-    Command { x: 5px; y: 437px; width: 159px; height: 32px; text: "MACs locais"; activated => { root.action(13); } }
+    Command { x: 5px; y: 437px; width: 159px; height: 32px; text: "Capturar MAC"; activated => { root.action(20); } }
     Command { x: 169px; y: 437px; width: 148px; height: 32px; text: "Mapa de rede"; activated => { root.action(13); } }
     Command { x: 323px; y: 437px; width: 148px; height: 32px; text: "Terminal"; activated => { root.action(14); } }
     Command { x: 477px; y: 437px; width: 158px; height: 32px; text: "Configurações"; border-color: #00e3ed; background: #073342; activated => { root.action(4); } }
@@ -239,31 +266,97 @@ export component Dashboard inherits Window {
             Label { x: 20px; y: 15px; width: 475px; height: 26px; text: root.data[34]; font-size: 19px; font-weight: 700; color: #00efb2; }
             Command { x: 515px; y: 12px; width: 36px; height: 30px; text: "×"; activated => { root.action(0); } }
             Rectangle { x: 20px; y: 51px; width: 530px; height: 1px; background: #36697a; }
-            if root.data[34] != "Mapa de rede": Label { x: 20px; y: 65px; width: 530px; height: root.data[34] == "MAC da interface" ? 205px : 250px; text: root.data[35]; vertical-alignment: top; wrap: word-wrap; font-size: 13px; overflow: clip; }
-            if root.data[34] == "Mapa de rede": ScrollView {
-                x: 20px; y: 65px; width: 530px; height: 250px;
-                content-width: 510px;
-                content-height: map-content.preferred-height;
-                map-content := Text {
-                    width: 510px;
-                    height: self.preferred-height;
-                    text: root.data[35];
-                    color: #f3f7fa;
-                    font-family: "DejaVu Sans";
-                    font-size: 13px;
-                    vertical-alignment: top;
-                    wrap: word-wrap;
+            if root.dialog-mode == 0: ScrollView {
+                x:20px;y:65px;width:530px;height:root.data[34] == "MAC da interface" ? 147px : root.data[34] == "Detalhes do acesso" ? 162px : 244px;
+                content-width:510px; content-height: generic-text.preferred-height;
+                generic-text := Text {width:510px;height:self.preferred-height;text:root.data[35];color:#f3f7fa;font-size:13px;wrap:word-wrap;font-family:"DejaVu Sans";}
+            }
+            if root.dialog-mode == 1: Rectangle {
+                x:20px;y:62px;width:530px;height:260px;background:transparent;
+                Label {x:0px;y:0px;width:520px;height:26px;text:root.form-status;font-size:11px;}
+                for name[i] in ["IP", "Máscara / prefixo", "Gateway", "DNS"]: Rectangle {
+                    x:0px;y:32px+i*43px;width:530px;height:38px;background:transparent;
+                    Label {x:0px;width:110px;text:name+"\n"+root.field-hints[i];font-size:10px;wrap:word-wrap;}
+                    if i == 0: LineEdit {x:116px;width:258px;height:34px;text <=> root.edit-ip;}
+                    if i == 1: LineEdit {x:116px;width:258px;height:34px;text <=> root.edit-prefix;}
+                    if i == 2: LineEdit {x:116px;width:258px;height:34px;text <=> root.edit-gateway;}
+                    if i == 3: LineEdit {x:116px;width:258px;height:34px;text <=> root.edit-dns;}
+                    Command {x:380px;width:45px;height:34px;text:"⌨";activated=>{root.input-target=i+1;root.keyboard-open=true;}}
+                    Command {x:432px;width:96px;height:34px;text:"Original";activated=>{root.action(39+i);}}
+                }
+                Command {x:0px;y:217px;width:162px;height:32px;text:"Aplicar rede";activated=>{root.action(26);}}
+                Command {x:170px;y:217px;width:179px;height:32px;text:"Original · DHCP";activated=>{root.action(27);}}
+                Command {x:358px;y:217px;width:170px;height:32px;text:"Atualizar leitura";activated=>{root.action(28);}}
+            }
+            if root.dialog-mode == 2: Rectangle {
+                x:20px;y:62px;width:530px;height:258px;background:transparent;
+                ScrollView {x:0px;y:0px;width:530px;height:106px;content-width:510px;content-height:max(106px,root.items.length*32px);
+                    for item[i] in root.items: Command {x:0px;y:i*32px;width:508px;height:30px;text:item;activated=>{root.selected(i);}}
+                }
+                Label {x:0px;y:111px;width:80px;height:27px;text:"Rede";}
+                LineEdit {x:82px;y:109px;width:391px;height:32px;text <=> root.edit-ssid;}
+                Command {x:480px;y:109px;width:48px;height:32px;text:"⌨";activated=>{root.input-target=6;root.keyboard-open=true;}}
+                Label {x:0px;y:152px;width:80px;height:27px;text:"Senha";}
+                LineEdit {x:82px;y:150px;width:391px;height:32px;text <=> root.edit-password;input-type:password;}
+                Command {x:480px;y:150px;width:48px;height:32px;text:"⌨";activated=>{root.input-target=7;root.keyboard-open=true;}}
+                Label {x:0px;y:187px;width:528px;height:23px;text:root.data[35];font-size:10px;}
+                Command {x:0px;y:218px;width:260px;height:32px;text:"Conectar";activated=>{root.action(30);}}
+                Command {x:268px;y:218px;width:260px;height:32px;text:"Rebuscar";activated=>{root.action(29);}}
+            }
+            if root.dialog-mode == 3: Rectangle {
+                x:20px;y:62px;width:530px;height:260px;background:transparent;
+                Label {x:0px;y:0px;width:530px;height:31px;text:root.data[35];font-size:11px;}
+                ScrollView {y:34px;width:530px;height:root.data[34] == "Portas locais" ? 215px : 142px;
+                    content-width:510px;content-height:max(142px,root.items.length*32px);
+                    for item[i] in root.items: Command {x:0px;y:i*32px;width:508px;height:30px;text:item;activated=>{root.selected(i);}}
+                }
+                if root.data[34] != "Portas locais": Rectangle {
+                    y:182px;width:530px;height:76px;background:transparent;
+                    if root.data[34] == "Capturar MAC": Label {x:0px;y:0px;width:530px;height:27px;text:"Selecionado: "+root.mac-input;font-size:11px;}
+                    if root.data[34] == "Mapa de rede": LineEdit {x:0px;y:0px;width:474px;height:30px;text <=> root.target-input;placeholder-text:"CIDR para descobrir / IP para inspecionar";}
+                    if root.data[34] == "Domínios internos": LineEdit {x:0px;y:0px;width:474px;height:30px;text <=> root.domain-input;placeholder-text:"Domínio configurável";}
+                    if root.data[34] != "Capturar MAC": Command {x:480px;y:0px;width:48px;height:30px;text:"⌨";activated=>{root.input-target=root.data[34] == "Mapa de rede" ? 9 : 8;root.keyboard-open=true;}}
+                    if root.data[34] == "Capturar MAC": Command {x:0px;y:39px;width:171px;height:32px;text:"Iniciar · 10 s";activated=>{root.action(21);}}
+                    if root.data[34] == "Capturar MAC": Command {x:178px;y:39px;width:171px;height:32px;text:"Interromper";activated=>{root.action(22);}}
+                    if root.data[34] == "Capturar MAC": Command {x:356px;y:39px;width:172px;height:32px;text:"Aplicar MAC";activated=>{root.action(25);}}
+                    if root.data[34] == "Mapa de rede": Command {x:0px;y:39px;width:171px;height:32px;text:"Descobrir";activated=>{root.action(23);}}
+                    if root.data[34] == "Mapa de rede": Command {x:178px;y:39px;width:171px;height:32px;text:"Vizinhos";activated=>{root.action(49);}}
+                    if root.data[34] == "Mapa de rede": Command {x:356px;y:39px;width:172px;height:32px;text:"Inspecionar";activated=>{root.action(24);}}
+                    if root.data[34] == "Domínios internos": Command {x:0px;y:39px;width:171px;height:32px;text:"Adicionar";activated=>{root.action(31);}}
+                    if root.data[34] == "Domínios internos": Command {x:178px;y:39px;width:171px;height:32px;text:"Remover";activated=>{root.action(48);}}
+                    if root.data[34] == "Domínios internos": Command {x:356px;y:39px;width:172px;height:32px;text:"Testar";activated=>{root.action(32);}}
                 }
             }
-            if root.data[34] == "MAC da interface": LineEdit {
-                x: 20px; y: 280px; width: 400px; height: 36px;
-                text <=> root.mac-input;
-                placeholder-text: "00:11:22:33:44:55";
+            if root.data[34] == "MAC da interface": Label {x:20px;y:217px;width:160px;height:32px;text:"Hostname (opcional)";}
+            if root.data[34] == "MAC da interface": LineEdit {x:186px;y:217px;width:304px;height:32px;text <=> root.edit-hostname;}
+            if root.data[34] == "MAC da interface": Command {x:498px;y:217px;width:52px;height:32px;text:"⌨";activated=>{root.input-target=10;root.keyboard-open=true;}}
+            if root.data[34] == "MAC da interface": LineEdit { x:20px;y:280px;width:470px;height:36px;text <=> root.mac-input;placeholder-text:"02:00:00:00:00:01"; }
+            if root.data[34] == "MAC da interface": Command {x:498px;y:280px;width:52px;height:36px;text:"⌨";activated=>{root.input-target=5;root.keyboard-open=true;}}
+            if root.data[36] != "": Command {x:20px;y:328px;width:root.data[34] == "MAC da interface" ? 275px : 405px;height:32px;text:root.data[36];activated=>{root.action(10);}}
+            if root.data[34] == "MAC da interface": Command {x:305px;y:328px;width:120px;height:32px;text:"Original";activated=>{root.action(16);}}
+            if root.data[34] == "Configurações": Command {x:20px;y:274px;width:255px;height:32px;text:"Auxiliares instalados";activated=>{root.action(45);}}
+            if root.data[34] == "Configurações": Command {x:286px;y:274px;width:264px;height:32px;text:"Portas TCP / UDP";activated=>{root.action(38);}}
+            if root.data[34] == "Detalhes do acesso": Command {x:20px;y:230px;width:259px;height:32px;text:"Copiar SSH";activated=>{root.action(47);}}
+            if root.data[34] == "Detalhes do acesso": Command {x:288px;y:230px;width:262px;height:32px;text:"Copiar por IP";activated=>{root.action(50);}}
+            if root.data[34] == "Detalhes do acesso": Command {x:20px;y:274px;width:530px;height:32px;text:"Ativar / desativar Tailscale";activated=>{root.action(46);}}
+            if root.data[34] == "Responder": Rectangle {x:20px;y:270px;width:530px;height:37px;background:transparent;
+                Command {x:0px;y:0px;width:171px;height:34px;text:"Ativar";activated=>{root.action(43);}}
+                Command {x:178px;width:171px;height:34px;text:"Desativar";activated=>{root.action(44);}}
+                Command {x:356px;width:172px;height:34px;text:"Automático";activated=>{root.action(37);}}
             }
-            if root.data[36] != "" && root.data[34] != "Mapa de rede": Command { x: 20px; y: 328px; width: root.data[34] == "MAC da interface" ? 275px : 405px; height: 32px; text: root.data[36]; activated => { root.action(10); } }
-            if root.data[34] == "MAC da interface": Command { x: 305px; y: 328px; width: 120px; height: 32px; text: "Original"; activated => { root.action(16); } }
-            if root.data[34] == "Mapa de rede": Command { x: 20px; y: 328px; width: 405px; height: 32px; text: "Atualizar"; activated => { root.action(13); } }
-            Command { x: 435px; y: 328px; width: 115px; height: 32px; text: "Fechar"; activated => { root.action(0); } }
+            Command {x:435px;y:328px;width:115px;height:32px;text:"Fechar";activated=>{root.action(0);}}
+            if root.busy: Rectangle {x:20px;y:62px;width:530px;height:258px;background:#03121ce8;TouchArea{} Label{text:"Aguarde a operação…";horizontal-alignment:center;font-size:18px;} if root.data[34] == "Capturar MAC": Command {x:140px;y:198px;width:250px;height:38px;text:"Interromper captura";activated=>{root.action(22);}}}
         }
+    }
+    if root.keyboard-open: Rectangle {
+        x:20px;y:164px;width:600px;height:300px;background:#092431;border-width:1px;border-color:#00edb0;border-radius:5px;
+        TouchArea{}
+        Label {x:12px;y:8px;width:438px;height:34px;text:root.input-target == 7 ? "Senha oculta" : root.keyboard-value;font-size:15px;}
+        Command {x:468px;y:8px;width:120px;height:34px;text:"Concluído";activated=>{root.keyboard-open=false;}}
+        for k[i] in (root.keyboard-shift ? ["!","@","#","$","%","^","&","*","(",")","Q","W","E","R","T","Y","U","I","O","P","A","S","D","F","G","H","J","K","L","_","Z","X","C","V","B","N","M","+",":","="] : ["1","2","3","4","5","6","7","8","9","0","q","w","e","r","t","y","u","i","o","p","a","s","d","f","g","h","j","k","l","-","z","x","c","v","b","n","m",".",":","/"]):
+            Command {x:12px+mod(i,10)*58px;y:50px+floor(i/10)*45px;width:52px;height:39px;text:k;activated=>{root.key(k);}}
+        Command {x:12px;y:237px;width:171px;height:42px;text:root.keyboard-shift ? "abc" : "ABC / !";activated=>{root.keyboard-shift = !root.keyboard-shift;}}
+        Command {x:194px;y:237px;width:196px;height:42px;text:"Espaço";activated=>{root.key("Espaço");}}
+        Command {x:402px;y:237px;width:186px;height:42px;text:"⌫";activated=>{root.key("⌫");}}
     }
 }

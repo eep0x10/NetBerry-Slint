@@ -1,0 +1,25 @@
+[Unit]
+Description=NetBerry passive authentication header observer (%I)
+After=network.target
+ConditionPathExists=/usr/local/bin/netberry
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/netberry --observe-auth %I
+Restart=on-failure
+RestartSec=3
+RuntimeDirectory=netberry
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_PACKET AF_UNIX
+CapabilityBoundingSet=CAP_NET_RAW
+ReadWritePaths=/run/netberry
+
+[Install]
+WantedBy=multi-user.target

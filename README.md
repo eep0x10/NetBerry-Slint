@@ -24,6 +24,26 @@ Uma edição experimental independente para Raspberry Pi e Linux. A tela nativa 
 
 **Comece pela demonstração.** Ela usa exemplos reservados para documentação e não lê nem altera a rede. As capturas abaixo vieram da própria aplicação. O modo local exige uma opção explícita.
 
+## Pacote ARM64 0.2.0 RC
+
+[Baixar o pacote pronto e SHA256SUMS](https://github.com/eep0x10/NetBerry-Slint/releases/tag/v0.2.0-rc1) · [Testar no Pi 3](docs/TESTE-PI3.md) · [Paridade e integrações externas](docs/PARIDADE.md)
+
+Extraia o pacote no Raspberry Pi OS Desktop de 64 bits. Dentro da pasta extraída:
+
+~~~sh
+bash scripts/setup.sh --runtime --tools --install
+bash scripts/setup.sh --check --tools
+netberry --version
+netberry --self-test
+netberry --demo --fullscreen
+~~~
+
+Não precisa compilar no Pi. O executável é direcionado ao Cortex-A53 e usa renderização por software. É uma versão candidata para teste no equipamento. Responder e a política original de transporte Tailscale são integrações externas que continuam dependendo da instalação v1.
+
+![Painel 0.2 executado em emulação ARM64 com dados fictícios](docs/painel-0.2.png)
+
+O vídeo de apresentação mostra uma revisão anterior. As funções atuais e suas dependências estão descritas nos guias desta versão.
+
 ## Da bancada ao primeiro boot
 
 [Guia por etapas de montagem e diagnóstico do LCD](docs/MONTAGEM.md)
@@ -39,12 +59,12 @@ Uma edição experimental independente para Raspberry Pi e Linux. A tela nativa 
 O script de pré-requisitos deve ser executado no Raspberry Pi como usuário normal.
 
 ~~~sh
-bash scripts/setup.sh --runtime
+bash scripts/setup.sh --runtime --tools
 bash scripts/setup.sh --build
-bash scripts/setup.sh --check
+bash scripts/setup.sh --check --tools --build
 ~~~
 
-Use runtime para dependências de execução e build para ferramentas de compilação. Rust tem instruções separadas exibidas pelo script. check faz verificações locais sem instalar. Confira o plano APT, especialmente em um sistema com rede configurada.
+Use runtime para dependências de execução e build para ferramentas de compilação. Rust tem instruções separadas exibidas pelo script. check faz verificações locais sem instalar; sem --build não exige Rust. Confira o plano APT, especialmente em um sistema com rede configurada.
 
 [Funções recuperadas, instruções de MAC e diferenças ainda existentes em relação à v1](docs/PARIDADE.md)
 
@@ -86,28 +106,34 @@ ip -br link
 NETBERRY_WIFI=wlan0 NETBERRY_ETH=eth0 ./target/debug/netberry --live --fullscreen
 ```
 
-Substitua os nomes pelos da sua placa. O padrão é wlan0 e eth1. Sem `--live`, os controles continuam simulados. Em modo local, `NETBERRY_DOMAIN` aceita um nome que você administra. Se omitido, não há consulta de domínio. A resolução usa a configuração do sistema e pode enviar uma consulta ao DNS configurado.
+Substitua os nomes pelos da sua placa. O padrão é wlan0 e eth1, com fallback para eth0 se eth1 não existir. Sem `--live`, os controles continuam simulados. Em modo local, `NETBERRY_DOMAIN` aceita um nome que você administra. Se omitido, não há consulta de domínio. A resolução usa a configuração do sistema e pode enviar uma consulta ao DNS configurado.
 
 ## Usar o painel
 
 | Componente | Como ler e operar |
 | --- | --- |
-| Cabeçalho | Nome local, modelo, relógio e acesso. ONLINE representa rota padrão com interface ativa. Não comprova internet ou acesso remoto. |
-| Interfaces | Confira estado, IPv4, MAC, recepção e envio. A taxa precisa de duas leituras. Toque em Wi-Fi ou cabo para abrir detalhes. Em modo local, o botão abre o editor de conexões do sistema. |
-| Comunicação | Toque em Domínios internos para entender a consulta. UP indica resolução local. A linha do Tailscale mostra o endereço da interface quando disponível. IP LOCAL não garante comunicação com outro aparelho. |
-| 802.1X e MACsec | SEM LINK indica ausência do enlace. SEM PROVA não confirma nem descarta proteção. Esta edição não identifica esses protocolos por inspeção de tráfego. |
+| Cabeçalho | Nome local, modelo, relógio e disponibilidade de acesso via Tailscale, SSH e política Wi-Fi. Não é um teste externo de internet. |
+| Interfaces | Estado, IPv4, MAC e RX/TX em Kbps. Toque no Wi-Fi para escolher/conectar uma rede, no IP do cabo para o editor IPv4 ou no MAC para revisar uma mudança de identidade local. |
+| Comunicação | Domínios, DNS pelo cabo e rota. Toque no Tailscale para detalhes, comandos SSH copiáveis e controle do serviço. |
+| 802.1X e MACsec | SEM LINK e SEM PROVA são distintos. O observador passivo Rust é opcional no setup. Toque no cartão para solicitar reset da evidência da camada. |
 | Rotas e serviços | Internet usa a rota padrão IPv4 da tabela principal. Interna mostra a primeira rota não padrão selecionada para a interface de cabo, por métrica. DIRETA indica ausência de gateway intermediário. |
-| Portas locais | Acompanha TCP 22, 53 e 80 em /proc/net/tcp e tcp6. ESCUTA descreve o próprio aparelho. Os nomes de serviço são referências convencionais. |
-| Atualização | Toque para congelar ou retomar o painel. As leituras locais são sequenciais, com intervalo mínimo de dois segundos entre inícios. N/D indica dado indisponível. |
-| Rodapé | MACs locais e Mapa de rede mostram vizinhos conhecidos pelo sistema. Terminal abre xterm. Configurações mostra o modo, os nomes de interface e o controle de atualização. Feche pelo botão ou pelo ×. |
+| Portas locais | Primeiras três entradas do inventário TCP/UDP local. Toque na tabela para a lista completa. |
+| Atualização | Pause e retome em Configurações. Leituras sequenciais sem sobreposição; consultas maiores usam cache. N/D indica indisponibilidade. |
+| Rodapé | Capturar MAC observa cabeçalhos ARP; Mapa de rede descobre e inspeciona hosts locais; Terminal abre xterm; Configurações reúne pausa e diagnóstico. |
 
 **Exercício sem rede.** Abra a demonstração, toque no interruptor do cabo e confirme Desativar. Confira o Wi-Fi ainda ativo e a mudança da rota interna. Repita para reconectar. Abra Rotas, feche e experimente pausar as atualizações.
 
 ![Demonstração com o cabo desligado](docs/sem-cabo.png)
 
-**Administrar uma conexão local.** Use o aparelho presencialmente. No editor de conexões, escolha o perfil correto. Para endereço automático escolha IPv4 → Automático (DHCP). Para um endereço fixo, anote a configuração anterior e use apenas endereço, prefixo, gateway e DNS atribuídos pelo administrador. Salve e confira a nova leitura após reativar o perfil. Para voltar, restaure os valores anotados. O editor é externo e pode precisar de um monitor maior.
+**Administrar uma conexão local.** Use acesso físico. No editor IPv4, altere IP, prefixo/máscara, gateway ou DNS e revise antes de confirmar. Editar apenas gateway/DNS pode preservar DHCP. Há Original por campo e Original · DHCP. Um botão de teclado permite editar no visor. Edições pendentes não são sobrescritas pela coleta.
 
-Em modo local, os interruptores pedem confirmação. O cabo usa as operações de conectar e desconectar do NetworkManager. Tailscale inicia ou para o serviço tailscaled com systemd. Essas operações podem interromper a sua sessão remota. O sistema determina as permissões. Não inicie o painel como root. O painel não instala serviços nem altera a política de autorização. Verifique o estado após o próximo ciclo. Um comando aceito não garante conectividade.
+**Capturar e aplicar MAC.** Abra Capturar MAC, aguarde até dez segundos, selecione um resultado e revise Aplicar MAC. Também pode digitar um endereço no editor do MAC. Hostname é opcional e explícito. A associação fica local, fora do Git. Original restaura o MAC permanente e o hostname quando existe registro anterior. As operações podem interromper a rede.
+
+**Descobrir e inspecionar.** Mapa de rede inicia descoberta limitada à rede conectada da interface. Informe CIDR para selecionar um trecho de até 256 endereços, ou use Vizinhos para consultar o cache. Selecione um IP e Inspecionar para portas TCP e serviços. Só execute em redes autorizadas.
+
+**Privilégios.** Execute o painel como usuário normal. Para captura ARP e reset do observador, use sudo -v no mesmo terminal antes de iniciar netberry --live. O setup não cria permissões sudoers. Os controles NM/systemd dependem das permissões da sessão. Falta de autorização é exibida como erro.
+
+**Integrações v1.** O painel de Responder lê estado e contadores numéricos e chama o auxiliar original quando instalado. Não instala o motor ou recria o helper privado ausente do repositório. SEM POLÍTICA no Tailscale indica que a política original de transporte não foi encontrada. Consulte [PARIDADE.md](docs/PARIDADE.md).
 
 ## Verificar a instalação
 
@@ -120,10 +146,10 @@ cargo test --locked -j 1
 
 Se a janela não abrir, confira DISPLAY e a presença do XWayland. Se faltar uma interface, confira os nomes com `ip -br link`. Para N/D, verifique o utilitário correspondente e as permissões. Para tela cortada ou toque deslocado, volte ao [diagnóstico do visor](docs/MONTAGEM.md).
 
-**Limites da edição experimental.** O editor de rede é externo. O terminal é externo. A edição permite MAC manual no próprio cabo e restauração do endereço permanente. O mapa usa o cache local de vizinhos. Descoberta ativa, captura de credenciais e clonagem de hostname não estão disponíveis. Os dados de exemplo não comprovam o funcionamento dos sensores, do toque ou da rede de uma placa real.
+**Limites da versão candidata.** Não houve teste físico do LCD, alteração real de perfis ou ensaio de conectividade no Pi. Captura e descoberta têm limites documentados de tempo e quantidade. Auxiliares privados da v1 não são reconstruídos automaticamente. Veja a [matriz de migração](docs/PARIDADE.md).
 
 ## Privacidade e contribuição
 
 Esta distribuição parte de um histórico novo. Não publique capturas do modo local, perfis de rede, endereços de equipamentos, domínios internos, nomes de pessoas ou saídas de diagnóstico. Reproduza problemas com o modo de demonstração. Antes de enviar mudanças, confira os arquivos preparados no Git, execute os testes e valide as duas telas em 640 × 480.
 
-O código da interface está em `src/ui.slint`, a leitura Linux em `src/monitor.rs` e o ciclo de execução em `src/main.rs`. Confira as [condições de uso do Slint](https://slint.dev/pricing) antes de redistribuir um produto embarcado.
+O código da interface está em `src/ui.slint`, a leitura Linux em `src/monitor.rs` e o ciclo de execução em `src/main.rs`. O código desta edição é distribuído sob [GPL-3.0-only](LICENSE), utilizando a opção GPLv3 do Slint. As dependências mantêm suas próprias licenças, relacionadas em THIRD-PARTY-NOTICES.md no pacote. O código correspondente está neste repositório.

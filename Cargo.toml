@@ -1,12 +1,22 @@
 [package]
 name = "netberry"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 publish = false
+license = "GPL-3.0-only"
 
 
 [dependencies]
+serde_json = "1.0"
+libc = "0.2"
 slint = { version = "=1.19.1", default-features = false, features = ["std","compat-1-2","backend-winit-x11","renderer-software"] }
 
 [build-dependencies]
 slint-build = "=1.19.1"
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+codegen-units = 8
+strip = true
+panic = "abort"

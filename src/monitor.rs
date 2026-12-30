@@ -1,6 +1,6 @@
 //! Local Linux state only. Link/route presence does not prove Internet reachability.
 use std::{
-    collections::HashMap,
+    collections::{HashMap, VecDeque},
     fs,
     io::Read,
     net::Ipv4Addr,
@@ -10,11 +10,18 @@ use std::{
     time::{Duration, Instant},
 };
 
+static GENERATION: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+pub fn refresh() {
+    GENERATION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+}
 const UNKNOWN: &str = "N/D";
 
 #[derive(Default)]
 pub struct Monitor {
-    previous: HashMap<String, (Instant, u64, u64)>,
+    previous: HashMap<String, VecDeque<(Instant, u64, u64)>>,
+    slow: Option<(Instant, Vec<String>)>,
+    generation: usize,
+    link_identity: String,
 }
 
 fn read(path: &str) -> String {
@@ -75,7 +82,16 @@ pub fn interface(variable: &str, fallback: &str) -> String {
     std::env::var(variable)
         .ok()
         .filter(|v| valid_interface(v))
-        .unwrap_or_else(|| fallback.to_owned())
+        .unwrap_or_else(|| {
+            if variable == "NETBERRY_ETH"
+                && !std::path::Path::new("/sys/class/net/eth1").exists()
+                && std::path::Path::new("/sys/class/net/eth0").exists()
+            {
+                "eth0".into()
+            } else {
+                fallback.to_owned()
+            }
+        })
 }
 
 fn valid_interface(value: &str) -> bool {
@@ -197,6 +213,33 @@ fn ipv4_mode(name: &str) -> String {
     .to_owned()
 }
 
+fn rates(
+    samples: &mut VecDeque<(Instant, u64, u64)>,
+    now: Instant,
+    rx: u64,
+    tx: u64,
+) -> Option<(f64, f64)> {
+    if samples.back().is_some_and(|(_, a, b)| rx < *a || tx < *b) {
+        samples.clear();
+    }
+    samples.push_back((now, rx, tx));
+    while samples.len() > 1
+        && (now.duration_since(samples.front().unwrap().0).as_secs_f64() > 10.
+            || samples.len() > 16)
+    {
+        samples.pop_front();
+    }
+    let (then, old_rx, old_tx) = samples.front().copied()?;
+    let elapsed = now.duration_since(then).as_secs_f64();
+    if elapsed <= 0. {
+        return None;
+    }
+    Some((
+        (rx - old_rx) as f64 * 8. / 1000. / elapsed,
+        (tx - old_tx) as f64 * 8. / 1000. / elapsed,
+    ))
+}
+
 impl Monitor {
     fn link(&mut self, name: &str) -> [String; 5] {
         let status = state(name);
@@ -210,14 +253,10 @@ impl Monitor {
         if status == "UP" {
             if let (Ok(a), Ok(b)) = counters {
                 let now = Instant::now();
-                if let Some((then, old_a, old_b)) =
-                    self.previous.insert(name.to_owned(), (now, a, b))
-                {
-                    let elapsed = now.duration_since(then).as_secs_f64();
-                    if elapsed > 0.0 && a >= old_a && b >= old_b {
-                        rx = format!("{:.1} KiB/s", (a - old_a) as f64 / elapsed / 1024.0);
-                        tx = format!("{:.1} KiB/s", (b - old_b) as f64 / elapsed / 1024.0);
-                    }
+                let samples = self.previous.entry(name.into()).or_default();
+                if let Some((a, b)) = rates(samples, now, a, b) {
+                    rx = format!("{a:.1} Kbps");
+                    tx = format!("{b:.1} Kbps");
                 }
             } else {
                 self.previous.remove(name);
@@ -234,13 +273,28 @@ impl Monitor {
         ]
     }
 
-    /// Fixed 37-field presentation contract; unknown facts stay explicit.
+    /// Fixed 48-field presentation contract; unknown facts stay explicit.
     pub fn sample(&mut self) -> Vec<String> {
         let wifi = interface("NETBERRY_WIFI", "wlan0");
         let eth = interface("NETBERRY_ETH", "eth1");
+        let now_gen = GENERATION.load(std::sync::atomic::Ordering::Relaxed);
+        if now_gen != self.generation {
+            self.slow = None;
+            self.generation = now_gen;
+        }
+        let ident = format!(
+            "{}|{}|{}",
+            read(&format!("/sys/class/net/{eth}/carrier_changes")),
+            read(&format!("/sys/class/net/{eth}/ifindex")),
+            read(&format!("/sys/class/net/{eth}/address"))
+        );
+        if ident != self.link_identity {
+            self.slow = None;
+            self.link_identity = ident;
+        }
         self.previous
             .retain(|name, _| name == &wifi || name == &eth);
-        let mut f = vec![UNKNOWN.to_owned(); 37];
+        let mut f = vec![UNKNOWN.to_owned(); 48];
         f[0] = value(read("/proc/sys/kernel/hostname"));
         f[1] = compact_model(&read("/sys/firmware/devicetree/base/model"));
         f[2] = command("date", &["+%d/%m %H:%M"]).unwrap_or_else(|| UNKNOWN.to_owned());
@@ -249,23 +303,6 @@ impl Monitor {
         f[4..9].clone_from_slice(&w);
         f[9..14].clone_from_slice(&e);
         f[14] = ipv4_mode(&eth);
-        if let Ok(domain) = std::env::var("NETBERRY_DOMAIN") {
-            if !domain.is_empty()
-                && domain.len() <= 253
-                && !domain.starts_with('-')
-                && domain
-                    .bytes()
-                    .all(|b| b.is_ascii_alphanumeric() || b".-".contains(&b))
-            {
-                f[15] = domain.clone();
-                // Optional host resolver only; NSS may contact the configured DNS server.
-                f[16] = match command("getent", &["ahostsv4", &domain]) {
-                    Some(answer) if !answer.is_empty() => "UP",
-                    _ => UNKNOWN,
-                }
-                .to_owned();
-            }
-        }
         let ts = fs::read_dir("/sys/class/net")
             .ok()
             .into_iter()
@@ -285,9 +322,9 @@ impl Monitor {
             f[17] = format!("{ip} · {name}");
         }
         // These fields do not infer authentication or encryption from carrier state.
-        f[19] = if f[4] == "UP" {
+        f[19] = if f[9] == "UP" {
             "SEM PROVA"
-        } else if f[4] == "DOWN" {
+        } else if f[9] == "DOWN" {
             "SEM LINK"
         } else {
             UNKNOWN
@@ -360,6 +397,101 @@ impl Monitor {
             }
             .to_owned();
         }
+        // Larger metadata is cached. Display bindings only receive changed values.
+        if self
+            .slow
+            .as_ref()
+            .is_none_or(|(stamp, _)| stamp.elapsed() > Duration::from_secs(30))
+        {
+            let remote = crate::system::remote();
+            let auth = crate::nettools::execute("auth", &serde_json::json!({"iface":eth}))
+                .unwrap_or_default();
+            let responder =
+                crate::nettools::execute("responder_status", &serde_json::json!({"iface":eth}))
+                    .unwrap_or_default();
+            let names = crate::system::domain_names();
+            let domains = if names.is_empty() {
+                serde_json::json!({})
+            } else {
+                crate::system::domains(&names, &eth)
+            };
+            let first = domains["items"]
+                .as_array()
+                .and_then(|a| a.iter().find(|r| r["up"] == true).or_else(|| a.first()));
+            let mut v = vec![String::new(); 8];
+            v[0] = remote["state"].as_str().unwrap_or("N/D").into();
+            v[1] = remote["ip"].as_str().unwrap_or("N/D").into();
+            v[2] = if auth["dot1x"] == true {
+                "DETECTADO"
+            } else {
+                "SEM PROVA"
+            }
+            .into();
+            v[3] = if auth["macsec"] == true {
+                "DETECTADO"
+            } else {
+                "SEM PROVA"
+            }
+            .into();
+            v[4] = first
+                .and_then(|r| r["value"].as_str())
+                .unwrap_or("Nenhum domínio")
+                .into();
+            v[5] = first
+                .and_then(|r| r["status"].as_str())
+                .unwrap_or("SEM TESTE")
+                .into();
+            v[6] = responder["state"].as_str().unwrap_or("INDISP.").into();
+            v[7] = responder["detail"]
+                .as_str()
+                .unwrap_or("-- Hashes (3dias) / -- Total")
+                .into();
+            self.slow = Some((Instant::now(), v));
+        }
+        if let Some((_, v)) = &self.slow {
+            f[18] = v[0].clone();
+            f[17] = format!("{} · {}", v[1], wifi);
+            if f[9] == "UP" {
+                f[19] = v[2].clone();
+                f[20] = v[3].clone();
+            }
+            f[15] = v[4].clone();
+            f[16] = v[5].clone();
+            f[37] = v[6].clone();
+            f[38] = v[7].clone();
+            f[3] = if v[0] == "CONECTADO" {
+                "ONLINE"
+            } else {
+                "OFFLINE"
+            }
+            .into();
+        }
+        let auth =
+            crate::nettools::execute("auth", &serde_json::json!({"iface":eth})).unwrap_or_default();
+        for (index, key) in [(19, "dot1x"), (20, "macsec")] {
+            f[index] = if f[9] == "DOWN" {
+                "SEM LINK"
+            } else if auth[key] == true {
+                "DETECTADO"
+            } else {
+                "SEM PROVA"
+            }
+            .into();
+        }
+        let inventory = crate::system::ports();
+        for i in 0..3 {
+            if let Some(row) = inventory["items"].as_array().and_then(|a| a.get(i)) {
+                f[39 + i * 3] = row["protocol"].as_str().unwrap_or("—").into();
+                f[40 + i * 3] = row["port"].to_string();
+                f[41 + i * 3] = row["name"].as_str().unwrap_or("Local").into();
+                f[29 + i] = "ESCUTA".into();
+            } else {
+                for j in 0..3 {
+                    f[39 + i * 3 + j] = "—".into();
+                }
+                f[29 + i] = "—".into();
+            }
+        }
         f[32] = "ATIVA".to_owned();
         f[33] = "ESTADO LOCAL · SEM SONDAGEM".to_owned();
         for field in &mut f[34..37] {
@@ -421,5 +553,28 @@ mod tests {
         assert!(listening(table, 80));
         assert!(!listening(table, 53));
         assert!(!listening("garbage", 22));
+    }
+}
+
+#[cfg(test)]
+mod rate_tests {
+    use super::*;
+    #[test]
+    fn reset_and_window() {
+        let now = Instant::now();
+        let mut q = VecDeque::new();
+        assert_eq!(rates(&mut q, now, 0, 0), None);
+        assert_eq!(
+            rates(&mut q, now + Duration::from_secs(2), 1000, 2000),
+            Some((4., 8.))
+        );
+        assert_eq!(rates(&mut q, now + Duration::from_secs(4), 0, 0), None);
+        for i in 5..40 {
+            rates(&mut q, now + Duration::from_secs(i), i * 1000, i * 2000);
+        }
+        assert!(q.len() <= 16);
+        assert!(
+            q.back().unwrap().0.duration_since(q.front().unwrap().0) <= Duration::from_secs(10)
+        );
     }
 }
