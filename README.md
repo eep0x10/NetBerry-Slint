@@ -36,6 +36,18 @@ Uma edição experimental independente para Raspberry Pi e Linux. A tela nativa 
 
 ## Instalar e compilar
 
+O script de pré-requisitos deve ser executado no Raspberry Pi como usuário normal.
+
+~~~sh
+bash scripts/setup.sh --runtime
+bash scripts/setup.sh --build
+bash scripts/setup.sh --check
+~~~
+
+Use runtime para dependências de execução e build para ferramentas de compilação. Rust tem instruções separadas exibidas pelo script. check faz verificações locais sem instalar. Confira o plano APT, especialmente em um sistema com rede configurada.
+
+[Funções recuperadas, instruções de MAC e diferenças ainda existentes em relação à v1](docs/PARIDADE.md)
+
 Em Raspberry Pi OS com desktop ou Debian compatível, use uma conta normal. Os pacotes de desenvolvimento são necessários na máquina de compilação.
 
 ```sh
@@ -87,7 +99,7 @@ Substitua os nomes pelos da sua placa. O padrão é wlan0 e eth1. Sem `--live`, 
 | Rotas e serviços | Internet usa a rota padrão IPv4 da tabela principal. Interna mostra a primeira rota não padrão selecionada para a interface de cabo, por métrica. DIRETA indica ausência de gateway intermediário. |
 | Portas locais | Acompanha TCP 22, 53 e 80 em /proc/net/tcp e tcp6. ESCUTA descreve o próprio aparelho. Os nomes de serviço são referências convencionais. |
 | Atualização | Toque para congelar ou retomar o painel. As leituras locais são sequenciais, com intervalo mínimo de dois segundos entre inícios. N/D indica dado indisponível. |
-| Rodapé | Interfaces, Rotas e Serviços abrem resumos. Configurações mostra o modo, os nomes de interface e o controle de atualização. Feche pelo botão ou pelo ×. |
+| Rodapé | MACs locais e Mapa de rede mostram vizinhos conhecidos pelo sistema. Terminal abre xterm. Configurações mostra o modo, os nomes de interface e o controle de atualização. Feche pelo botão ou pelo ×. |
 
 **Exercício sem rede.** Abra a demonstração, toque no interruptor do cabo e confirme Desativar. Confira o Wi-Fi ainda ativo e a mudança da rota interna. Repita para reconectar. Abra Rotas, feche e experimente pausar as atualizações.
 
@@ -108,7 +120,7 @@ cargo test --locked -j 1
 
 Se a janela não abrir, confira DISPLAY e a presença do XWayland. Se faltar uma interface, confira os nomes com `ip -br link`. Para N/D, verifique o utilitário correspondente e as permissões. Para tela cortada ou toque deslocado, volte ao [diagnóstico do visor](docs/MONTAGEM.md).
 
-**Limites da edição experimental.** O editor de rede é externo. O painel não contém terminal integrado, descoberta ativa de equipamentos, captura de credenciais ou alteração de identidade. Os dados de exemplo não comprovam o funcionamento dos sensores, do toque ou da rede de uma placa real.
+**Limites da edição experimental.** O editor de rede é externo. O terminal é externo. A edição permite MAC manual no próprio cabo e restauração do endereço permanente. O mapa usa o cache local de vizinhos. Descoberta ativa, captura de credenciais e clonagem de hostname não estão disponíveis. Os dados de exemplo não comprovam o funcionamento dos sensores, do toque ou da rede de uma placa real.
 
 ## Privacidade e contribuição
 

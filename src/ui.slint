@@ -1,4 +1,6 @@
 // Native, fixed-size appliance dashboard. All network operations live in the host.
+import { LineEdit, ScrollView } from "std-widgets.slint";
+
 component Label inherits Text {
     width: 100%;
     height: 100%;
@@ -79,6 +81,7 @@ export component Dashboard inherits Window {
     in property <[string]> data;
     in property <string> wifi-name: "wlan0";
     in property <string> eth-name: "eth1";
+    in-out property <string> mac-input;
     callback action(int);
 
     Panel { x: 5px; y: 5px; width: 630px; height: 44px;
@@ -124,10 +127,12 @@ export component Dashboard inherits Window {
             Label { x: 170px; y: 23px; width: 48px; height: 17px; text: root.data[14]; font-size: 9px; }
             Label { x: 10px; y: 44px; width: 37px; height: 16px; text: "MAC"; font-size: 10px; }
             Rectangle { x: 44px; y: 43px; width: 157px; height: 18px; border-width: 1px; border-color: #ff4964; border-radius: 3px; background: #210914;
-                Label { x: 5px; text: root.data[11]; color: #ff526d; font-size: 10px; font-weight: 700; } }
+                Label { x: 5px; text: root.data[11]; color: #ff526d; font-size: 10px; font-weight: 700; }
+                TouchArea { clicked => { root.action(12); } }
+            }
             Label { x: 226px; y: 24px; width: 65px; height: 16px; text: "↓  " + root.data[12]; font-size: 10px; }
             Label { x: 226px; y: 44px; width: 65px; height: 16px; text: "↑  " + root.data[13]; color: #00efb2; font-size: 10px; }
-            TouchArea { clicked => { root.action(6); } }
+            TouchArea { y: 0px; height: 42px; clicked => { root.action(6); } }
         }
     }
 
@@ -222,9 +227,9 @@ export component Dashboard inherits Window {
         }
     }
 
-    Command { x: 5px; y: 437px; width: 159px; height: 32px; text: "Interfaces"; activated => { root.action(1); } }
-    Command { x: 169px; y: 437px; width: 148px; height: 32px; text: "Rotas"; activated => { root.action(2); } }
-    Command { x: 323px; y: 437px; width: 148px; height: 32px; text: "Serviços"; activated => { root.action(3); } }
+    Command { x: 5px; y: 437px; width: 159px; height: 32px; text: "MACs locais"; activated => { root.action(13); } }
+    Command { x: 169px; y: 437px; width: 148px; height: 32px; text: "Mapa de rede"; activated => { root.action(13); } }
+    Command { x: 323px; y: 437px; width: 148px; height: 32px; text: "Terminal"; activated => { root.action(14); } }
     Command { x: 477px; y: 437px; width: 158px; height: 32px; text: "Configurações"; border-color: #00e3ed; background: #073342; activated => { root.action(4); } }
 
     if root.data[34] != "": Rectangle {
@@ -234,8 +239,30 @@ export component Dashboard inherits Window {
             Label { x: 20px; y: 15px; width: 475px; height: 26px; text: root.data[34]; font-size: 19px; font-weight: 700; color: #00efb2; }
             Command { x: 515px; y: 12px; width: 36px; height: 30px; text: "×"; activated => { root.action(0); } }
             Rectangle { x: 20px; y: 51px; width: 530px; height: 1px; background: #36697a; }
-            Label { x: 20px; y: 65px; width: 530px; height: 250px; text: root.data[35]; vertical-alignment: top; wrap: word-wrap; font-size: 13px; overflow: clip; }
-            if root.data[36] != "": Command { x: 20px; y: 328px; width: 405px; height: 32px; text: root.data[36]; activated => { root.action(10); } }
+            if root.data[34] != "Mapa de rede": Label { x: 20px; y: 65px; width: 530px; height: root.data[34] == "MAC da interface" ? 205px : 250px; text: root.data[35]; vertical-alignment: top; wrap: word-wrap; font-size: 13px; overflow: clip; }
+            if root.data[34] == "Mapa de rede": ScrollView {
+                x: 20px; y: 65px; width: 530px; height: 250px;
+                content-width: 510px;
+                content-height: map-content.preferred-height;
+                map-content := Text {
+                    width: 510px;
+                    height: self.preferred-height;
+                    text: root.data[35];
+                    color: #f3f7fa;
+                    font-family: "DejaVu Sans";
+                    font-size: 13px;
+                    vertical-alignment: top;
+                    wrap: word-wrap;
+                }
+            }
+            if root.data[34] == "MAC da interface": LineEdit {
+                x: 20px; y: 280px; width: 400px; height: 36px;
+                text <=> root.mac-input;
+                placeholder-text: "00:11:22:33:44:55";
+            }
+            if root.data[36] != "" && root.data[34] != "Mapa de rede": Command { x: 20px; y: 328px; width: root.data[34] == "MAC da interface" ? 275px : 405px; height: 32px; text: root.data[36]; activated => { root.action(10); } }
+            if root.data[34] == "MAC da interface": Command { x: 305px; y: 328px; width: 120px; height: 32px; text: "Original"; activated => { root.action(16); } }
+            if root.data[34] == "Mapa de rede": Command { x: 20px; y: 328px; width: 405px; height: 32px; text: "Atualizar"; activated => { root.action(13); } }
             Command { x: 435px; y: 328px; width: 115px; height: 32px; text: "Fechar"; activated => { root.action(0); } }
         }
     }

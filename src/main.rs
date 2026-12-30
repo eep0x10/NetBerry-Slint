@@ -1,4 +1,5 @@
 mod monitor;
+mod network;
 slint::include_modules!();
 use slint::{ComponentHandle, Model, ModelRc, SharedString, Timer, TimerMode, VecModel};
 use std::{cell::RefCell, process::Command, rc::Rc, sync::mpsc, thread, time::Duration};
@@ -99,6 +100,11 @@ impl State {
  (if t{"Tailscale"}else{"Conexão por cabo"},format!("Estado   {}\n{}\n\n{}",if t {&d[27]}else{&d[28]},if t{&d[17]}else{&self.eth},if !self.live {"Simulação. Nenhuma conexão real será alterada."}else if self.paused {"Retome a atualização antes de alterar a conexão."}else{"Pode interromper o acesso remoto.\nConfirme somente se tiver acesso local ao dispositivo.\nO sistema pode solicitar autorização."}),if self.live && (self.paused || d[if t {27} else {28}] == "N/D") {""}else if active {"Desativar"}else{"Ativar"})},
  11=>("Domínios internos",format!("{}\n{}\n\nO modo local consulta o resolvedor do sistema para o nome\nconfigurado em NETBERRY_DOMAIN. N/D indica ausência\nde resultado ou de configuração.",d[15],d[16]),""),
  12=>("Operação local",self.note.clone(),""),
+ 15=>("MAC da interface",format!("Interface   {}\nMAC atual   {}\n\nInforme o novo MAC unicast abaixo.\nA alteração será aplicada ao perfil de rede.\nPode interromper sua conexão.\nO botão Original restaura a política do dispositivo.",self.eth,d[11]),"Revisar alteração"),
+ 16=>("Mapa de rede",self.note.clone(),""),
+ 17=>("Confirmar MAC",self.note.clone(),"Confirmar e aplicar"),
+ 18=>("Restaurar MAC",format!("Interface {}\n\nRestaurar a política de MAC original do dispositivo?\nA conexão será reativada e pode interromper o acesso.",self.eth),"Restaurar"),
+
  _=>("","".into(),"")};
         d[34] = title.into();
         d[35] = body;
@@ -179,10 +185,10 @@ fn main() -> Result<(), slint::PlatformError> {
         let mut s = st.borrow_mut();
         if let Ok(msg) = results.try_recv() {
             s.note = msg;
-            s.page = 12;
+            if s.page != 16 {s.page = 12;}
             s.draw(&ui);
         }
-        if !s.paused && live && !matches!(s.page, 7 | 8) {
+        if !s.paused && live && !matches!(s.page, 7 | 8 | 15 | 16 | 17) {
             if let Ok(d) = recv.try_recv() {
                 s.d = d;
                 s.draw(&ui);
@@ -198,10 +204,36 @@ fn main() -> Result<(), slint::PlatformError> {
     let weak = ui.as_weak();
     ui.on_action(move |id|{
  let Some(ui)=weak.upgrade()else{return};let mut s=state.borrow_mut();
- if id==9 || id==10 && s.page==4 {s.paused=!s.paused;}
+ if id==12 {
+ ui.set_mac_input(s.d[11].as_str().into());s.page=15;
+ } else if id==13 {
+ s.page=16;
+ if live {
+ if s.note!="Consultando vizinhos locais..." {
+ s.note="Consultando vizinhos locais...".into();
+ let iface=s.eth.clone();let tx=done.clone();
+ thread::spawn(move||{let _=tx.send(network::inspect(&iface));});
+ }
+ } else {s.note=network::demo_neighbors();}
+ } else if id==14 {
+ if live { let tx=done.clone();thread::spawn(move||{let msg=match Command::new("xterm").spawn(){Ok(_)=>"Terminal externo aberto.",Err(_)=>"Instale xterm e abra na sessão gráfica."};let _=tx.send(msg.into());}); }
+ s.note=if live {"Abrindo terminal externo."}else{"Demonstração: terminal externo desativado."}.into();s.page=12;
+ } else if id==16 {
+ s.page=18;
+ } else if id==9 || id==10 && s.page==4 {s.paused=!s.paused;}
  else if id==10 {
  let page=s.page;
- if !live {
+ if page==15 {
+ let mac=ui.get_mac_input().to_string();
+ if network::valid_mac(&mac){s.note=format!("Interface {}\nMAC solicitado {}\n\nPode interromper o acesso.\nConfirme somente com acesso físico ao aparelho.",s.eth,mac);s.page=17;}
+ else{s.note="MAC inválido. Use seis pares hexadecimais e endereço unicast.".into();s.page=12;}
+ }else if page==17 || page==18 {
+ if live {
+ let iface=s.eth.clone();let mac=ui.get_mac_input().to_string();let tx=done.clone();
+ s.page=12;s.note="Aplicando configuração de MAC...".into();
+ thread::spawn(move||{let r=if page==18{network::reset_mac(&iface)}else{network::change_mac(&iface,&mac)};let _=tx.send(r.unwrap_or_else(|e|e));});
+ }else{s.d[11]=if page==18{"02:11:22:33:44:55".into()}else{ui.get_mac_input().to_string()};s.page=0;}
+ }else if !live {
  if page==7{s.ts=!s.ts;} if page==8{s.down=!s.down;}
  s.d=demo(s.down,s.ts);s.page=0;
  }else if matches!(page,5..=8) && (!(s.paused && page>=7)) && s.note!="Aguarde a conclusão no sistema." && !(page == 7 && s.d[27]=="N/D" || page == 8 && s.d[28]=="N/D") {
