@@ -69,4 +69,3 @@ Tailscale e OpenSSH são configurados separadamente. O painel não instala auten
 No Pi, observe o PID com pgrep -x netberry e use top -p PID, substituindo PID pelo número correto. Registre memória e latência após iniciar e após 30 minutos. Confira se não há crescimento contínuo, swap, travamentos ou subtensão. O executável foi compilado para Cortex-A53; os ensaios em emulação não constituem benchmark da placa real.
 
 Não compartilhe capturas do modo local com IPs, MACs, domínios ou nomes de ambientes privados.
-

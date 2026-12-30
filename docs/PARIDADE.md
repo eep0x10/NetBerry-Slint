@@ -40,4 +40,3 @@ Execute o painel como usuário normal dentro da sessão gráfica. Para captura A
 Mudanças de rede exigem acesso local porque podem interromper a sessão remota. Registre a configuração anterior. O backend informa quando um valor foi salvo, mas a reativação falhou. Não há promessa de rollback perfeito se o sistema ou a conexão falharem durante a restauração.
 
 Em --demo, todas as operações são simuladas com dados reservados para documentação.
-

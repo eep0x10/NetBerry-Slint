@@ -32,4 +32,3 @@ Investigue crescimento contínuo de memória, uso de swap, demora no toque e sub
 ## Medição histórica
 
 A versão inicial 0.1 teve um ensaio curto em x86-64 com 28,5 MiB de memória residente e média de 0,7% de um núcleo durante 20 s. Esse resultado é histórico, de outro executável, e não deve ser usado como medida desta versão ou do Raspberry.
-
